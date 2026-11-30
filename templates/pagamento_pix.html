@@ -1,0 +1,33 @@
+{% extends "menu_base.html" %}
+{% from "partials/ilustracoes.html" import nicho %}
+
+{% block title %}Pagar com PIX | {{ marca.nome }}{% endblock %}
+{% block cabecalho %}{% endblock %}
+
+{% block content %}
+<section class="cartao cartao-estreito mensagem" style="margin: 24px auto 0" aria-labelledby="titulo-pix">
+    {{ nicho('sacola') }}
+    <h2 id="titulo-pix">Pague com PIX</h2>
+    <p>Pedido nº {{ pedido_id }} · <strong>{{ valor|formatar_moeda }}</strong>. Ao continuar, mostramos o QR Code para você pagar no app do seu banco.</p>
+    <button type="button" class="btn-vidro cta" id="pagar-pix">Mostrar QR Code</button>
+    <p id="pix-erro" role="alert" style="min-height: 1.4em"></p>
+    <a href="{{ url_for('carrinho') }}" class="link-discreto">Voltar para a sacola</a>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://js.stripe.com/v3/"></script>
+<script>
+document.getElementById('pagar-pix').addEventListener('click', async () => {
+    const erro = document.getElementById('pix-erro');
+    try {
+        const stripe = Stripe('{{ stripe_public_key }}');
+        const { error } = await stripe.confirmPixPayment('{{ client_secret }}');
+        if (error) { erro.textContent = error.message; return; }
+        location.href = "{{ url_for('confirmar_pagamento', pedido_id=pedido_id) }}";
+    } catch (e) {
+        erro.textContent = 'O pagamento por PIX não está disponível agora. Tente outro método.';
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,210 @@
+{% extends "admin_base.html" %}
+
+{% set nomes = {'prato_do_dia': 'Prato do dia', 'marmitas': 'Marmitas', 'bebidas': 'Bebidas', 'sobremesas': 'Sobremesas'} %}
+
+{% block title %}Cardápio{% endblock %}
+{% block subtitulo %}Cadastre, edite e organize os pratos de cada categoria.{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cardapio-adm {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px;
+        gap: 24px;
+        align-items: start;
+    }
+    .form-prato { position: sticky; top: 24px; }
+
+    .lista-pratos { list-style: none; margin: 0; padding: 0; }
+    .lista-pratos li {
+        display: grid;
+        grid-template-columns: 72px minmax(0, 1fr) auto auto;
+        gap: 16px;
+        align-items: center;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--linha);
+    }
+    .lista-pratos li:first-child { padding-top: 0; }
+    .lista-pratos li:last-child { border-bottom: none; padding-bottom: 0; }
+    .lista-pratos li.editando { opacity: .55; }
+    .lista-pratos img, .sem-foto {
+        width: 72px;
+        height: 56px;
+        border-radius: 12px;
+        object-fit: cover;
+        background: var(--superficie);
+        box-shadow: var(--afundado);
+    }
+    .sem-foto { display: grid; place-items: center; color: var(--tinta-fraca); }
+    .lista-pratos .nome { font-weight: 700; }
+    .lista-pratos .desc {
+        font-size: .85rem;
+        color: var(--tinta-suave);
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+    .lista-pratos .preco { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .lista-pratos .acoes-item { display: flex; gap: 8px; }
+
+    .vazio-lista { color: var(--tinta-suave); margin: 0; }
+
+    .campo { margin-bottom: 14px; }
+    .campo label { display: block; margin-bottom: 6px; }
+    .form-prato .btn-vidro.cta { width: 100%; height: 48px; border-radius: 14px; }
+    .form-prato .cancelar { display: block; margin: 10px auto 0; }
+
+    @media (max-width: 1199.98px) {
+        .cardapio-adm { grid-template-columns: minmax(0, 1fr); }
+        .form-prato { position: static; }
+    }
+    @media (max-width: 575.98px) {
+        .lista-pratos li { grid-template-columns: 56px minmax(0, 1fr) auto; }
+        .lista-pratos img, .sem-foto { width: 56px; height: 48px; }
+        .lista-pratos .acoes-item { grid-column: 2 / -1; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<nav class="abas" aria-label="Categorias do cardápio">
+    {% for chave, nome in nomes.items() %}
+    <a href="{{ url_for('admin', categoria=chave) }}" {% if chave == categoria %}aria-current="page"{% endif %}>
+        {{ nome }} <span class="contagem">{{ contagem[chave] }}</span>
+    </a>
+    {% endfor %}
+</nav>
+
+<div class="cardapio-adm">
+    <section class="cartao" aria-labelledby="titulo-lista">
+        <div class="cartao-cabeca">
+            <div>
+                <h2 id="titulo-lista">{{ nomes[categoria] }}</h2>
+                <p>{{ pratos|length }} {{ 'prato' if pratos|length == 1 else 'pratos' }} nesta categoria</p>
+            </div>
+        </div>
+
+        {% if pratos %}
+        <ul class="lista-pratos">
+            {% for prato in pratos %}
+            <li id="prato-{{ prato.id }}">
+                {% if prato.imagem %}
+                <img src="{{ url_for('static', filename='imagens/' ~ prato.imagem) }}" alt="">
+                {% else %}
+                <span class="sem-foto" aria-hidden="true"><i class="far fa-image"></i></span>
+                {% endif %}
+                <div>
+                    <div class="nome">{{ prato.nome }}</div>
+                    <div class="desc">{{ prato.descricao }}</div>
+                </div>
+                <div class="preco">{{ prato.preco|formatar_moeda }}</div>
+                <div class="acoes-item">
+                    <button type="button" class="btn-vidro icone" aria-label="Editar {{ prato.nome }}"
+                            data-editar
+                            data-id="{{ prato.id }}"
+                            data-nome="{{ prato.nome }}"
+                            data-descricao="{{ prato.descricao }}"
+                            data-preco="{{ prato.preco }}">
+                        <i class="far fa-pen-to-square" aria-hidden="true"></i>
+                    </button>
+                    <a href="{{ url_for('excluir_prato', id=prato.id) }}" class="btn-vidro icone" aria-label="Excluir {{ prato.nome }}"
+                       data-excluir="{{ prato.nome }}">
+                        <i class="far fa-trash-can" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="vazio-lista">Nenhum prato em {{ nomes[categoria]|lower }} ainda. Use o formulário ao lado para cadastrar o primeiro.</p>
+        {% endif %}
+    </section>
+
+    <aside class="cartao form-prato" aria-labelledby="titulo-form">
+        <form method="POST" action="{{ url_for('adicionar_prato') }}" enctype="multipart/form-data" id="form-prato">
+            <div class="cartao-cabeca">
+                <div>
+                    <h2 id="titulo-form">Novo prato</h2>
+                    <p id="subtitulo-form">Entra em {{ nomes[categoria]|lower }}</p>
+                </div>
+            </div>
+            <input type="hidden" name="id" id="prato-id">
+            <input type="hidden" name="categoria" value="{{ categoria }}">
+
+            <div class="campo">
+                <label for="nome-prato">Nome</label>
+                <input type="text" name="nome" class="form-control" id="nome-prato" required>
+            </div>
+            <div class="campo">
+                <label for="descricao-prato">Descrição</label>
+                <textarea name="descricao" class="form-control" rows="3" id="descricao-prato" required></textarea>
+            </div>
+            <div class="campo">
+                <label for="preco-prato">Preço (R$)</label>
+                <input type="number" step="0.01" min="0" name="preco" class="form-control" id="preco-prato" inputmode="decimal" required>
+            </div>
+            <div class="campo">
+                <label for="imagem-prato">Foto</label>
+                <input type="file" name="imagem" class="form-control" accept="image/*" id="imagem-prato">
+                <div class="form-text" id="dica-foto">JPG, PNG ou GIF.</div>
+            </div>
+
+            <button type="submit" class="btn-vidro cta" id="btn-salvar">Adicionar prato</button>
+            <button type="button" class="link-discreto cancelar" id="btn-cancelar" hidden>Cancelar edição</button>
+        </form>
+    </aside>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const form = document.getElementById('form-prato');
+    const titulo = document.getElementById('titulo-form');
+    const subtitulo = document.getElementById('subtitulo-form');
+    const salvar = document.getElementById('btn-salvar');
+    const cancelar = document.getElementById('btn-cancelar');
+    const dica = document.getElementById('dica-foto');
+    const textoNovo = subtitulo.textContent;
+
+    function limpar() {
+        form.reset();
+        document.getElementById('prato-id').value = '';
+        titulo.textContent = 'Novo prato';
+        subtitulo.textContent = textoNovo;
+        salvar.textContent = 'Adicionar prato';
+        dica.textContent = 'JPG, PNG ou GIF.';
+        cancelar.hidden = true;
+        document.querySelectorAll('.lista-pratos li.editando').forEach(li => li.classList.remove('editando'));
+    }
+
+    document.querySelectorAll('[data-editar]').forEach(botao => {
+        botao.addEventListener('click', () => {
+            limpar();
+            const d = botao.dataset;
+            document.getElementById('prato-id').value = d.id;
+            document.getElementById('nome-prato').value = d.nome;
+            document.getElementById('descricao-prato').value = d.descricao;
+            document.getElementById('preco-prato').value = d.preco;
+            titulo.textContent = 'Editar prato';
+            subtitulo.textContent = d.nome;
+            salvar.textContent = 'Salvar alterações';
+            dica.textContent = 'Deixe em branco para manter a foto atual.';
+            cancelar.hidden = false;
+            document.getElementById('prato-' + d.id).classList.add('editando');
+            form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('nome-prato').focus({ preventScroll: true });
+        });
+    });
+
+    cancelar.addEventListener('click', limpar);
+
+    document.querySelectorAll('[data-excluir]').forEach(link => {
+        link.addEventListener('click', (e) => {
+            if (!confirm(`Excluir "${link.dataset.excluir}" do cardápio?`)) e.preventDefault();
+        });
+    });
+})();
+</script>
+{% endblock %}

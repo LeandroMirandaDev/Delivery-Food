@@ -1,0 +1,47 @@
+{% extends "menu_base.html" %}
+
+{% block title %}Pagar com débito | {{ marca.nome }}{% endblock %}
+{% block page_title %}Pagamento{% endblock %}
+
+{% block content %}
+<section class="cartao cartao-estreito" aria-labelledby="titulo-debito">
+    <h2 id="titulo-debito" style="font-size: 1.4rem; margin: 0 0 6px">Cartão de débito</h2>
+    <p style="color: var(--tinta-suave); margin: 0 0 20px">Pedido nº {{ pedido_id }} · <strong style="color: var(--tinta)">{{ total|formatar_moeda }}</strong></p>
+
+    <label for="cartao-debito">Dados do cartão</label>
+    <div id="cartao-debito" class="form-control" style="height: 48px; padding-top: 14px; margin-top: 6px"></div>
+    <p id="debito-erro" role="alert" style="min-height: 1.4em; margin: 10px 0 0; color: var(--tinta-suave)"></p>
+
+    <button type="button" class="btn-vidro cta" id="pagar-debito" style="width: 100%; height: 52px; margin-top: 12px; border-radius: 14px">
+        Pagar {{ total|formatar_moeda }}
+    </button>
+    <a href="{{ url_for('carrinho') }}" class="link-discreto" style="display: block; text-align: center; margin-top: 12px">Voltar para a sacola</a>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://js.stripe.com/v3/"></script>
+<script>
+(function () {
+    const erro = document.getElementById('debito-erro');
+    let stripe, cartao;
+    try {
+        stripe = Stripe('{{ stripe_public_key }}');
+        const escuro = document.documentElement.dataset.theme === 'dark';
+        cartao = stripe.elements().create('card', {
+            style: { base: { color: escuro ? '#ECEBF2' : '#262833', fontSize: '16px', '::placeholder': { color: '#8A8D9B' } } }
+        });
+        cartao.mount('#cartao-debito');
+    } catch (e) {
+        erro.textContent = 'O pagamento com cartão não está disponível agora. Tente outro método.';
+        return;
+    }
+    document.getElementById('pagar-debito').addEventListener('click', async (ev) => {
+        ev.target.disabled = true;
+        const { error } = await stripe.confirmCardPayment('{{ client_secret }}', { payment_method: { card: cartao } });
+        if (error) { erro.textContent = error.message; ev.target.disabled = false; return; }
+        location.href = "{{ url_for('confirmar_pagamento', pedido_id=pedido_id) }}";
+    });
+})();
+</script>
+{% endblock %}

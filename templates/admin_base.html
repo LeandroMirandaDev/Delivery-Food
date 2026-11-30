@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Painel{% endblock %} | {{ marca.nome }}</title>
+
+    <!-- Aplica o tema salvo antes de desenhar a página (evita piscar) -->
+    <script>
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem("tema"); } catch (e) {}
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+        document.documentElement.dataset.bsTheme = t;
+      })();
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tema.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+    <style>:root { --marca: {{ marca.cor }}; }</style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="tema admin">
+{% set rota = request.url.path %}
+{% macro logo() -%}
+    <span class="marca-logo">
+        {% if marca.logo %}
+            <img src="{{ url_for('static', filename=marca.logo) }}" alt="">
+        {% else %}
+            <span class="inicial" aria-hidden="true">{{ marca.inicial }}</span>
+        {% endif %}
+    </span>
+{%- endmacro %}
+{% macro link(destino, icone, texto, ativo) -%}
+    <a href="{{ destino }}" class="adm-link" {% if ativo %}aria-current="page"{% endif %}>
+        <i class="{{ icone }}" aria-hidden="true"></i><span>{{ texto }}</span>
+    </a>
+{%- endmacro %}
+
+<div class="adm" id="adm">
+    <!-- Topo (celular) -->
+    <header class="adm-topo">
+        <button type="button" class="btn-vidro icone" data-menu-abrir aria-controls="adm-lateral" aria-expanded="false" aria-label="Abrir menu">
+            <i class="fas fa-bars" aria-hidden="true"></i>
+        </button>
+        <span class="marca">{{ logo() }}<span class="marca-nome">{{ marca.nome }}</span></span>
+        <button class="btn-vidro icone tema-toggle" data-tema-toggle type="button" aria-label="Alternar tema">
+            <i class="far fa-moon" aria-hidden="true"></i><i class="far fa-sun" aria-hidden="true"></i>
+        </button>
+    </header>
+
+    <!-- Barra lateral -->
+    <aside class="adm-lateral" id="adm-lateral" aria-label="Menu do painel">
+        <a href="{{ url_for('admin') }}" class="adm-marca">
+            {{ logo() }}
+            <span><span class="marca-nome">{{ marca.nome }}</span><small>Painel do restaurante</small></span>
+        </a>
+
+        <nav class="adm-nav">
+            <span class="adm-nav-titulo">Dia a dia</span>
+            {{ link(url_for('admin_pedidos'), 'fas fa-receipt', 'Pedidos', rota.startswith('/admin/pedidos')) }}
+            {{ link(url_for('express'), 'fas fa-bell-concierge', 'Balcão', rota.startswith('/express')) }}
+            {{ link(url_for('admin'), 'fas fa-utensils', 'Cardápio', rota == '/admin') }}
+
+            <span class="adm-nav-titulo">Gestão</span>
+            {{ link(url_for('relatorio'), 'fas fa-chart-line', 'Relatórios', rota.startswith('/relatorio')) }}
+            {{ link(url_for('admin_info'), 'fas fa-store', 'Restaurante e marca', rota.startswith('/admin/info')) }}
+            {{ link(url_for('mostrar_qrcode'), 'fas fa-qrcode', 'QR Code das mesas', rota.startswith('/mostrar_qrcode')) }}
+        </nav>
+
+        <div class="adm-rodape-lateral">
+            {{ link(url_for('cardapio'), 'fas fa-arrow-up-right-from-square', 'Ver o site', false) }}
+            <div class="linha-botoes">
+                <button class="btn-vidro tema-toggle" data-tema-toggle type="button" aria-label="Alternar tema">
+                    <i class="far fa-moon" aria-hidden="true"></i><i class="far fa-sun" aria-hidden="true"></i>
+                </button>
+                <a href="{{ url_for('logout') }}" class="btn-vidro">
+                    <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i> Sair
+                </a>
+            </div>
+        </div>
+    </aside>
+    <div class="adm-fundo" data-menu-fechar></div>
+
+    <!-- Conteúdo -->
+    <main class="adm-conteudo">
+        {% set avisos = get_flashed_messages(with_categories=true) %}
+        {% if avisos %}
+        <div class="avisos" role="status" aria-live="polite">
+            {% for categoria, texto in avisos %}
+            <div class="aviso" data-aviso>
+                {% if categoria in ['danger', 'error'] %}<i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                {% elif categoria == 'success' %}<i class="fas fa-check" aria-hidden="true"></i>
+                {% else %}<i class="fas fa-circle-info" aria-hidden="true"></i>{% endif %}
+                <span>{{ texto }}</span>
+                <button type="button" aria-label="Fechar aviso" data-aviso-fechar>&times;</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% block cabecalho %}
+        <header class="adm-cabecalho">
+            <div>
+                <h1>{% block titulo_pagina %}{{ self.title() }}{% endblock %}</h1>
+                <p class="subtitulo">{% block subtitulo %}{% endblock %}</p>
+            </div>
+            <div class="acoes">{% block acoes %}{% endblock %}</div>
+        </header>
+        {% endblock %}
+
+        {% block content %}{% endblock %}
+    </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/tema.js') }}"></script>
+<script>
+// Menu lateral como gaveta no celular
+(function () {
+    const adm = document.getElementById('adm');
+    const abrir = document.querySelector('[data-menu-abrir]');
+    function alternar(sim) {
+        adm.classList.toggle('menu-aberto', sim);
+        abrir.setAttribute('aria-expanded', String(sim));
+        if (sim) document.querySelector('#adm-lateral a')?.focus();
+    }
+    abrir.addEventListener('click', () => alternar(!adm.classList.contains('menu-aberto')));
+    document.querySelector('[data-menu-fechar]').addEventListener('click', () => alternar(false));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') alternar(false); });
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

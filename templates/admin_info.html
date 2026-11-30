@@ -1,0 +1,376 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Restaurante e marca{% endblock %}
+{% block subtitulo %}Nome, contato, endereço, logo e cor. Tudo o que aparece para o cliente vem daqui.{% endblock %}
+
+{% block content %}
+<div class="card admin-card">
+    <div class="card-header">
+        <h4 class="mb-0">Informações do restaurante</h4>
+    </div>
+    <div class="card-body">
+        <form id="infoForm">
+            <div class="mb-3">
+                <label class="form-label">Nome do Restaurante</label>
+                <input type="text" class="form-control" id="nome" required>
+            </div>
+            
+            <div class="mb-3">
+                <label class="form-label">Descrição</label>
+                <textarea class="form-control" id="descricao" rows="5" required></textarea>
+            </div>
+            
+            <div class="mb-3">
+                <label class="form-label">Endereço Completo (para o mapa)</label>
+                <input type="text" class="form-control" id="endereco" required>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Telefone</label>
+                    <input type="tel" class="form-control" id="telefone">
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Email</label>
+                    <input type="email" class="form-control" id="email">
+                </div>
+            </div>
+
+            <h5 class="mt-4 mb-3">Identidade visual</h5>
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label class="form-label" for="cor_marca">Cor da marca</label>
+                    <input type="color" class="form-control form-control-color w-100" id="cor_marca" value="#7A2E3B">
+                    <div class="form-text">Usada no preço, no contador da sacola e na inicial.</div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label" for="instagram">Instagram</label>
+                    <input type="text" class="form-control" id="instagram" placeholder="@seurestaurante">
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label" for="facebook">Facebook</label>
+                    <input type="text" class="form-control" id="facebook" placeholder="seurestaurante">
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label class="form-label" for="youtube">YouTube</label>
+                    <input type="text" class="form-control" id="youtube" placeholder="@seucanal">
+                </div>
+            </div>
+            <p class="form-text mt-0">O botão do WhatsApp usa o telefone acima. Redes deixadas em branco não aparecem no site.</p>
+
+            <!-- Campos ocultos para coordenadas -->
+            <input type="hidden" id="latitude" name="latitude">
+            <input type="hidden" id="longitude" name="longitude">
+            
+            <button type="submit" class="btn-vidro cta" style="height: 48px; padding: 0 24px; border-radius: 14px">
+                <i class="fas fa-save"></i> Salvar
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="card admin-card mt-4">
+    <div class="card-header">
+        <h4 class="mb-0">Logo</h4>
+    </div>
+    <div class="card-body d-flex flex-wrap align-items-center gap-4">
+        <div class="marca-logo" style="width:88px;height:88px;border-radius:18px">
+            {% if info and info.logo %}
+                <img src="{{ url_for('static', filename=info.logo) }}" alt="Logo atual" style="width:100%;height:100%;object-fit:contain;padding:8px;">
+            {% else %}
+                <span class="inicial" style="font-size:2rem">{{ (info.nome[:1] if info and info.nome else 'R')|upper }}</span>
+            {% endif %}
+        </div>
+        <form action="{{ url_for('enviar_logo') }}" method="POST" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center" style="flex: 1 1 440px">
+            <input type="file" name="logo" accept=".png,.jpg,.jpeg,.svg,.webp" class="form-control" style="flex: 1 1 240px; max-width: 360px" required>
+            <button type="submit" class="btn-vidro cta"><i class="fas fa-upload" aria-hidden="true"></i> Enviar logo</button>
+        </form>
+        {% if info and info.logo %}
+        <form action="{{ url_for('remover_logo') }}" method="POST">
+            <button type="submit" class="btn-vidro">Remover logo</button>
+        </form>
+        {% endif %}
+        <p class="form-text w-100 mb-0">Prefira PNG ou SVG com fundo transparente, formato quadrado. Sem logo, o site mostra a inicial do nome.</p>
+    </div>
+</div>
+
+<div class="card admin-card mt-4">
+    <div class="card-header">
+        <h4 class="mb-0">Localização no mapa</h4>
+    </div>
+    <div class="card-body">
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <label class="form-label">Latitude</label>
+                <input type="number" step="any" class="form-control" id="display-latitude" 
+                       placeholder="Ex: -23.5505" readonly>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Longitude</label>
+                <input type="number" step="any" class="form-control" id="display-longitude" 
+                       placeholder="Ex: -46.6333" readonly>
+            </div>
+        </div>
+        
+        <div class="alert alert-info">
+            As coordenadas são automaticamente 
+            obtidas do endereço ao salvar. Com uma chave do Google Maps no .env, dá para ajustar o ponto clicando no mapa.
+        </div>
+        
+        <div id="mapPreview" style="height: 300px; width: 100%; border-radius: 16px; box-shadow: var(--afundado)"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Variáveis globais para controle do mapa
+let mapInitialized = false;
+let map, marker, geocoder;
+
+// Função para inicializar o mapa
+function initAdminMap() {
+    if (mapInitialized) return;
+    mapInitialized = true;
+    
+    // Verifica se o elemento do mapa existe
+    const mapElement = document.getElementById('mapPreview');
+    if (!mapElement) {
+        console.error('Elemento do mapa não encontrado');
+        return;
+    }
+    
+    // Configuração inicial do mapa (São Paulo como fallback)
+    const defaultLocation = { lat: -23.5505, lng: -46.6333 };
+    
+    map = new google.maps.Map(mapElement, {
+        zoom: 13,
+        center: defaultLocation,
+        mapTypeId: google.maps.MapTypeId.ROADMAP,
+        mapTypeControl: false,
+        streetViewControl: false
+    });
+    
+    geocoder = new google.maps.Geocoder();
+    
+    // Adiciona marcador inicial
+    marker = new google.maps.Marker({
+        position: defaultLocation,
+        map: map,
+        title: 'Localização padrão - São Paulo',
+        draggable: true // Permitir arrastar o marcador
+    });
+    
+    // Evento quando o marcador é arrastado
+    marker.addListener('dragend', function() {
+        const position = marker.getPosition();
+        updateCoordinates(position.lat(), position.lng());
+    });
+    
+    // Evento de clique no mapa para reposicionar marcador
+    map.addListener('click', function(event) {
+        marker.setPosition(event.latLng);
+        updateCoordinates(event.latLng.lat(), event.latLng.lng());
+    });
+    
+    // Os dados já foram carregados no início; só posiciona o mapa no endereço salvo
+    const enderecoAtual = document.getElementById('endereco').value;
+    if (enderecoAtual) updateMap(enderecoAtual);
+}
+
+// Sem chave do Google Maps: mostra um mapa simples (OpenStreetMap) a partir das coordenadas salvas
+function mostrarMapaSimples(lat, lon) {
+    const caixa = document.getElementById('mapPreview');
+    if (!caixa || !lat || !lon) return;
+    lat = Number(lat); lon = Number(lon);
+    const bbox = [lon - 0.008, lat - 0.005, lon + 0.008, lat + 0.005].join('%2C');
+    caixa.innerHTML = `<iframe title="Mapa do restaurante" loading="lazy" style="width:100%;height:100%;border:0;border-radius:16px"
+        src="https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat}%2C${lon}"></iframe>`;
+}
+
+function updateCoordinates(lat, lng) {
+    document.getElementById('latitude').value = lat;
+    document.getElementById('longitude').value = lng;
+    document.getElementById('display-latitude').value = lat;
+    document.getElementById('display-longitude').value = lng;
+}
+
+function carregarDadosIniciais() {
+    fetch('/api/quem_somos')
+        .then(response => response.json())
+        .then(data => {
+            if (data && !data.message) {
+                document.getElementById('nome').value = data.nome || '';
+                document.getElementById('descricao').value = data.descricao || '';
+                document.getElementById('endereco').value = data.endereco || '';
+                document.getElementById('telefone').value = data.telefone || '';
+                document.getElementById('email').value = data.email || '';
+                ['instagram', 'facebook', 'youtube'].forEach(c => document.getElementById(c).value = data[c] || '');
+                if (data.cor_marca) document.getElementById('cor_marca').value = data.cor_marca;
+                
+                if (data.latitude && data.longitude) {
+                    updateCoordinates(data.latitude, data.longitude);
+                    if (typeof google === 'undefined') mostrarMapaSimples(data.latitude, data.longitude);
+                }
+
+                if (data.endereco && typeof google !== 'undefined') {
+                    updateMap(data.endereco);
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Erro ao carregar dados iniciais:', error);
+            showToast('danger', 'Erro ao carregar dados');
+        });
+}
+
+async function updateMap(endereco) {
+    if (!geocoder || !endereco) return;
+
+    try {
+        geocoder.geocode({ 'address': endereco }, function(results, status) {
+            if (status === 'OK') {
+                const location = results[0].geometry.location;
+                
+                map.setCenter(location);
+                map.setZoom(15);
+                
+                marker.setPosition(location);
+                marker.setTitle(document.getElementById('nome').value || 'Nosso Restaurante');
+                
+                // Atualizar coordenadas
+                updateCoordinates(location.lat(), location.lng());
+                
+                const infowindow = new google.maps.InfoWindow({
+                    content: `<b>${document.getElementById('nome').value || 'Nosso Restaurante'}</b><br>${endereco}`
+                });
+                
+                marker.addListener('click', () => {
+                    infowindow.open(map, marker);
+                });
+                
+                infowindow.open(map, marker);
+                
+            } else {
+                console.warn('Geocode não foi bem-sucedido. Razão:', status);
+                showToast('warning', 'Endereço não encontrado no mapa.');
+            }
+        });
+    } catch (err) {
+        console.error('Erro ao geocodificar endereço:', err);
+        showToast('danger', 'Erro ao localizar o endereço');
+    }
+}
+
+// Carrega a API do Google Maps apenas uma vez
+function loadGoogleMaps() {
+    // Verifica se a API já foi carregada
+    if (window.google && window.google.maps) {
+        initAdminMap();
+        return;
+    }
+    
+    // Verifica se já existe um script carregando a API
+    if (document.querySelector('script[src*="maps.googleapis.com/maps/api/js"]')) {
+        // Se já existe, apenas adiciona o callback quando carregar
+        window.initAdminMap = initAdminMap;
+        return;
+    }
+    
+    const script = document.createElement('script');
+    script.src = `https://maps.googleapis.com/maps/api/js?key={{ google_maps_api_key }}&callback=initAdminMap`;
+    script.async = true;
+    script.defer = true;
+    document.head.appendChild(script);
+}
+
+// Inicializa quando o DOM estiver pronto
+document.addEventListener('DOMContentLoaded', function() {
+    // Carrega os dados sempre, com ou sem mapa (antes só carregava se o Google Maps abrisse)
+    carregarDadosIniciais();
+    if ('{{ google_maps_api_key }}') loadGoogleMaps();
+    
+    // Event listener para o campo de endereço
+    const enderecoInput = document.getElementById('endereco');
+    if (enderecoInput) {
+        enderecoInput.addEventListener('change', (e) => {
+            const endereco = e.target.value;
+            if (endereco && typeof google !== 'undefined') {
+                updateMap(endereco);
+            }
+        });
+    }
+    
+    // Event listener para o formulário
+    const form = document.getElementById('infoForm');
+    if (form) {
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const btn = e.target.querySelector('button');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Salvando...';
+
+            const payload = {
+                nome: document.getElementById('nome').value,
+                descricao: document.getElementById('descricao').value,
+                endereco: document.getElementById('endereco').value,
+                telefone: document.getElementById('telefone').value,
+                email: document.getElementById('email').value,
+                cor_marca: document.getElementById('cor_marca').value,
+                instagram: document.getElementById('instagram').value,
+                facebook: document.getElementById('facebook').value,
+                youtube: document.getElementById('youtube').value,
+                latitude: document.getElementById('latitude').value,
+                longitude: document.getElementById('longitude').value
+            };
+
+            try {
+                const response = await fetch('/api/quem_somos', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+
+                if (response.ok && result.success) {
+                    showToast('success', 'Informações salvas com sucesso!');
+                    if (typeof google !== 'undefined') {
+                        updateMap(payload.endereco);
+                    }
+                } else {
+                    showToast('danger', result.error || 'Erro ao salvar');
+                }
+            } catch (error) {
+                console.error('Erro ao enviar formulário:', error);
+                showToast('danger', 'Erro na comunicação com o servidor');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-save"></i> Salvar';
+            }
+        });
+    }
+});
+
+function showToast(type, message) {
+    let caixa = document.querySelector('.avisos');
+    if (!caixa) {
+        caixa = document.createElement('div');
+        caixa.className = 'avisos';
+        caixa.setAttribute('role', 'status');
+        caixa.setAttribute('aria-live', 'polite');
+        document.body.appendChild(caixa);
+    }
+    const icone = type === 'success' ? 'fa-check' : (type === 'danger' ? 'fa-circle-exclamation' : 'fa-circle-info');
+    const aviso = document.createElement('div');
+    aviso.className = 'aviso';
+    aviso.innerHTML = `<i class="fas ${icone}" aria-hidden="true"></i><span></span>`;
+    aviso.querySelector('span').textContent = message;
+    caixa.appendChild(aviso);
+    setTimeout(() => aviso.remove(), 4000);
+}
+</script>
+{% endblock %}

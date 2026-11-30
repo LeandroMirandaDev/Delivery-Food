@@ -1,0 +1,301 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Relatórios{% endblock %}
+{% block subtitulo %}Vendas e pedidos. Os números não contam pedidos cancelados.{% endblock %}
+
+{% block extra_css %}
+<style>
+    .graficos {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 24px;
+        margin-bottom: 24px;
+    }
+    .grafico-largo { grid-column: 1 / -1; }
+    .area-grafico { position: relative; height: 240px; }
+    .grafico-largo .area-grafico { height: 280px; }
+    .sem-dados {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        color: var(--tinta-fraca);
+        font-size: .9rem;
+    }
+    .tabelas { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; }
+    .tabelas .tabela-caixa table { min-width: 0; }
+    .tabela-recentes .tabela-caixa table { min-width: 560px; }
+
+    @media (max-width: 1399.98px) {
+        .tabelas { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 1199.98px) {
+        .graficos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 767.98px) {
+        .graficos { grid-template-columns: minmax(0, 1fr); }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set nomes_metodo = {'pix': 'PIX', 'credito': 'Crédito', 'debito': 'Débito', 'express': 'Balcão'} %}
+{% set metodos_nomes = [] %}
+{% for m in metodos_labels %}{% set _ = metodos_nomes.append(nomes_metodo.get(m, m|capitalize)) %}{% endfor %}
+
+<div class="kpis">
+    <div class="cartao kpi">
+        <div class="rotulo">Faturamento</div>
+        <div class="valor">{{ faturamento_total|formatar_moeda }}</div>
+        <div class="nota">desde o início</div>
+    </div>
+    <div class="cartao kpi">
+        <div class="rotulo">Pedidos</div>
+        <div class="valor">{{ total_pedidos }}</div>
+        <div class="nota">concluídos ou em andamento</div>
+    </div>
+    <div class="cartao kpi">
+        <div class="rotulo">Ticket médio</div>
+        <div class="valor">{{ (faturamento_total / total_pedidos if total_pedidos else 0)|formatar_moeda }}</div>
+        <div class="nota">por pedido</div>
+    </div>
+    <div class="cartao kpi">
+        <div class="rotulo">Cancelados</div>
+        <div class="valor">{{ pedidos_cancelados }}</div>
+        <div class="nota">fora das contas acima</div>
+    </div>
+</div>
+
+<div class="graficos">
+    <section class="cartao grafico-largo" aria-labelledby="g-evolucao">
+        <div class="cartao-cabeca"><div><h2 id="g-evolucao">Faturamento nos últimos 7 dias</h2><p>Soma dos pedidos de cada dia</p></div></div>
+        <div class="area-grafico">
+            <canvas id="grafico-evolucao" role="img"
+                    aria-label="Faturamento por dia: {% for d in evolucao_labels %}{{ d }} {{ evolucao_data[loop.index0]|formatar_moeda }}{{ '; ' if not loop.last }}{% endfor %}"></canvas>
+        </div>
+    </section>
+
+    <section class="cartao" aria-labelledby="g-vendas">
+        <div class="cartao-cabeca"><div><h2 id="g-vendas">Vendas por categoria</h2><p>Em reais</p></div></div>
+        <div class="area-grafico">
+            <canvas id="grafico-vendas" role="img"
+                    aria-label="Vendas por categoria: {% for c in categorias_labels %}{{ c }} {{ vendas_categorias[loop.index0]|formatar_moeda }}{{ '; ' if not loop.last }}{% endfor %}"></canvas>
+        </div>
+    </section>
+
+    <section class="cartao" aria-labelledby="g-quantidade">
+        <div class="cartao-cabeca"><div><h2 id="g-quantidade">Pedidos por categoria</h2><p>Pedidos com ao menos um item da categoria</p></div></div>
+        <div class="area-grafico">
+            <canvas id="grafico-quantidade" role="img"
+                    aria-label="Pedidos por categoria: {% for c in categorias_labels %}{{ c }} {{ quantidade_categorias[loop.index0] }}{{ '; ' if not loop.last }}{% endfor %}"></canvas>
+        </div>
+    </section>
+
+    <section class="cartao" aria-labelledby="g-metodos">
+        <div class="cartao-cabeca"><div><h2 id="g-metodos">Formas de pagamento</h2><p>Número de pedidos</p></div></div>
+        <div class="area-grafico">
+            <canvas id="grafico-metodos" role="img"
+                    aria-label="Pedidos por forma de pagamento: {% for m in metodos_nomes %}{{ m }} {{ metodos_data[loop.index0] }}{{ '; ' if not loop.last }}{% endfor %}"></canvas>
+        </div>
+    </section>
+</div>
+
+<div class="tabelas">
+    <section class="cartao tabela-recentes" aria-labelledby="t-recentes">
+        <div class="cartao-cabeca"><div><h2 id="t-recentes">Pedidos recentes</h2><p>Os 10 últimos, incluindo cancelados</p></div>
+            <a href="{{ url_for('admin_pedidos') }}" class="link-discreto">Ver todos</a></div>
+        <div class="tabela-caixa">
+            <table class="table">
+                <thead><tr><th scope="col">Pedido</th><th scope="col">Cliente</th><th scope="col">Quando</th><th scope="col">Status</th><th scope="col" class="num">Total</th></tr></thead>
+                <tbody>
+                    {% for p in pedidos_recentes %}
+                    <tr>
+                        <td>nº {{ p.id }}</td>
+                        <td>{{ p.cliente_nome or 'Sem nome' }}</td>
+                        <td style="white-space: nowrap; color: var(--tinta-suave)">{{ p.data|data_br }}</td>
+                        <td><span class="chip st-{{ p.status }}">{{ p.status|status_pedido }}</span></td>
+                        <td class="num">{{ p.total|formatar_moeda }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" style="color: var(--tinta-suave)">Nenhum pedido ainda.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="cartao" aria-labelledby="t-clientes">
+        <div class="cartao-cabeca"><div><h2 id="t-clientes">Clientes que mais compram</h2><p>Por valor gasto</p></div></div>
+        <div class="tabela-caixa">
+            <table class="table">
+                <thead><tr><th scope="col">Cliente</th><th scope="col" class="num">Pedidos</th><th scope="col" class="num">Gasto</th></tr></thead>
+                <tbody>
+                    {% for c in top_clientes %}
+                    <tr><td>{{ c.nome }}</td><td class="num">{{ c.total_pedidos }}</td><td class="num">{{ c.total_gasto|formatar_moeda }}</td></tr>
+                    {% else %}
+                    <tr><td colspan="3" style="color: var(--tinta-suave)">Nenhum cliente ainda.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<script id="dados-relatorio" type="application/json">
+{{ {
+    'evolucao': {'labels': evolucao_labels, 'valores': evolucao_data},
+    'vendas': {'labels': categorias_labels, 'valores': vendas_categorias},
+    'quantidade': {'labels': categorias_labels, 'valores': quantidade_categorias},
+    'metodos': {'labels': metodos_nomes, 'valores': metodos_data}
+}|tojson }}
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    if (typeof Chart === 'undefined') return;
+    const dados = JSON.parse(document.getElementById('dados-relatorio').textContent);
+    const moeda = (v) => 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+    const diaMes = (iso) => { const [a, m, d] = String(iso).split('-'); return d && m ? `${d}/${m}` : iso; };
+    let graficos = [];
+
+    // Cores lidas do tema: a série usa a cor da marca (clareada no escuro); textos e grade usam as tintas do tema
+    function paleta() {
+        const css = getComputedStyle(document.documentElement);
+        const escuro = document.documentElement.dataset.theme === 'dark';
+        const marca = css.getPropertyValue('--marca').trim() || '#7A2E3B';
+        return {
+            serie: escuro ? misturar(marca, '#FFFFFF', 0.45) : marca,
+            texto: css.getPropertyValue('--tinta-suave').trim(),
+            fraco: css.getPropertyValue('--tinta-fraca').trim(),
+            grade: escuro ? 'rgba(255,255,255,.08)' : 'rgba(38,40,51,.08)',
+            tooltip: escuro ? 'rgba(20,21,28,.94)' : 'rgba(38,40,51,.94)',
+            superficie: escuro ? '#16171E' : '#E7E8ED',
+        };
+    }
+
+    function misturar(a, b, t) {
+        const h = (x) => x.replace('#', '').match(/../g).map((n) => parseInt(n, 16));
+        const [r1, g1, b1] = h(a), [r2, g2, b2] = h(b);
+        const c = (x, y) => Math.round(x + (y - x) * t).toString(16).padStart(2, '0');
+        return '#' + c(r1, r2) + c(g1, g2) + c(b1, b2);
+    }
+
+    function vazio(canvas, texto) {
+        const aviso = document.createElement('div');
+        aviso.className = 'sem-dados';
+        aviso.textContent = texto;
+        canvas.replaceWith(aviso);
+    }
+
+    function base(p, formatar) {
+        return {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 400 },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: p.tooltip,
+                    titleColor: '#F4F3F7',
+                    bodyColor: '#F4F3F7',
+                    padding: 10,
+                    cornerRadius: 10,
+                    displayColors: false,
+                    titleFont: { family: 'Manrope', weight: '600' },
+                    bodyFont: { family: 'Manrope' },
+                    callbacks: { label: (ctx) => formatar(ctx.parsed.x ?? ctx.parsed.y) },
+                },
+            },
+        };
+    }
+
+    function barras(id, serie, formatar, vazioTexto) {
+        const canvas = document.getElementById(id);
+        if (!canvas) return;
+        if (!serie.valores.length || serie.valores.every((v) => !v)) return vazio(canvas, vazioTexto);
+        const p = paleta();
+        const opcoes = base(p, formatar);
+        opcoes.indexAxis = 'y';
+        opcoes.scales = {
+            x: {
+                beginAtZero: true,
+                grid: { color: p.grade, drawTicks: false },
+                border: { display: false },
+                ticks: { color: p.fraco, font: { family: 'Manrope', size: 11 }, maxTicksLimit: 5,
+                         callback: (v) => formatar === moeda ? 'R$ ' + v : v },
+            },
+            y: {
+                grid: { display: false },
+                border: { display: false },
+                ticks: { color: p.texto, font: { family: 'Manrope', size: 12, weight: '600' } },
+            },
+        };
+        graficos.push(new Chart(canvas, {
+            type: 'bar',
+            data: { labels: serie.labels, datasets: [{ data: serie.valores, backgroundColor: p.serie, hoverBackgroundColor: p.serie,
+                    borderRadius: 4, borderSkipped: 'start', maxBarThickness: 26 }] },
+            options: opcoes,
+        }));
+    }
+
+    function linha() {
+        const canvas = document.getElementById('grafico-evolucao');
+        if (!canvas) return;
+        const serie = dados.evolucao;
+        if (!serie.valores.length) return vazio(canvas, 'Sem vendas nos últimos 7 dias.');
+        const p = paleta();
+        const opcoes = base(p, moeda);
+        opcoes.interaction = { mode: 'index', intersect: false };
+        opcoes.scales = {
+            x: { grid: { display: false }, border: { color: p.grade },
+                 ticks: { color: p.fraco, font: { family: 'Manrope', size: 11 } } },
+            y: { beginAtZero: true, grid: { color: p.grade, drawTicks: false }, border: { display: false },
+                 ticks: { color: p.fraco, font: { family: 'Manrope', size: 11 }, maxTicksLimit: 5, callback: (v) => 'R$ ' + v } },
+        };
+        graficos.push(new Chart(canvas, {
+            type: 'line',
+            data: {
+                labels: serie.labels.map(diaMes),
+                datasets: [{
+                    data: serie.valores,
+                    borderColor: p.serie,
+                    borderWidth: 2,
+                    tension: 0.3,
+                    fill: true,
+                    backgroundColor: (ctx) => {
+                        const { chart } = ctx;
+                        if (!chart.chartArea) return 'transparent';
+                        const g = chart.ctx.createLinearGradient(0, chart.chartArea.top, 0, chart.chartArea.bottom);
+                        g.addColorStop(0, p.serie + '33');
+                        g.addColorStop(1, p.serie + '00');
+                        return g;
+                    },
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: p.serie,
+                    pointBorderColor: p.superficie,
+                    pointBorderWidth: 2,
+                }],
+            },
+            options: opcoes,
+        }));
+    }
+
+    function desenhar() {
+        graficos.forEach((g) => g.destroy());
+        graficos = [];
+        linha();
+        barras('grafico-vendas', dados.vendas, moeda, 'Sem vendas ainda.');
+        barras('grafico-quantidade', dados.quantidade, (v) => v + (v === 1 ? ' pedido' : ' pedidos'), 'Sem pedidos ainda.');
+        barras('grafico-metodos', dados.metodos, (v) => v + (v === 1 ? ' pedido' : ' pedidos'), 'Sem pagamentos ainda.');
+    }
+
+    desenhar();
+    // Trocar o tema redesenha os gráficos com as cores certas
+    new MutationObserver(desenhar).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+})();
+</script>
+{% endblock %}

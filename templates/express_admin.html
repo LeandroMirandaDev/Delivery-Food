@@ -1,0 +1,623 @@
+
+{% extends "admin_base.html" %}
+
+{% block title %}Balcão{% endblock %}
+
+{% block titulo_pagina %}Balcão{% endblock %}
+{% block subtitulo %}Pedidos feitos no balcão, pagos na hora. A tela da TV mostra quem está sendo preparado e quem já pode retirar.{% endblock %}
+{% block acoes %}
+<span class="relogio" id="currentTime" aria-label="Hora atual"></span>
+<a href="{{ url_for('express_tela_publica') }}" target="_blank" rel="noopener" class="btn-vidro">
+    <i class="fas fa-tv" aria-hidden="true"></i> Abrir tela da TV
+</a>
+<button type="button" class="btn-vidro cta" data-bs-toggle="modal" data-bs-target="#novoPedidoModal">
+    <i class="fas fa-plus" aria-hidden="true"></i> Novo pedido
+</button>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .relogio {
+        display: inline-flex;
+        align-items: center;
+        height: var(--botao);
+        padding: 0 14px;
+        border-radius: var(--raio-sm);
+        box-shadow: var(--afundado);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--tinta-suave);
+    }
+    :root[data-theme="dark"] .relogio { background: rgba(0, 0, 0, .25); }
+
+    .balcao { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start; }
+    .balcao .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .colunas-balcao { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+    .coluna-titulo { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 1.2rem; }
+    .coluna-titulo .chip { font-family: var(--fonte-texto); }
+
+    .ticket { padding: 18px 20px; display: grid; gap: 10px; }
+    .colunas-balcao > section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .colunas-balcao > section > .coluna-titulo { margin-bottom: 0; }
+    .ticket-topo { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+    .ticket-topo h3 { margin: 0; font-size: 1.25rem; }
+    .ticket .total { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ticket .meta { font-size: .85rem; color: var(--tinta-suave); }
+    .ticket .acao-principal { width: 100%; height: 46px; border-radius: 14px; margin-top: 4px; }
+    .ticket .acoes-ticket { display: flex; gap: 8px; }
+    .ticket .acoes-ticket .perigo { color: #B3261E; }
+    :root[data-theme="dark"] .ticket .acoes-ticket .perigo { color: #F2B8B5; }
+
+    .coluna-vazia { padding: 22px; color: var(--tinta-suave); font-size: .92rem; }
+
+    .lateral-balcao .campo-link { display: flex; gap: 8px; }
+    .lateral-balcao .campo-link .form-control { font-size: .85rem; }
+    .passos { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: .9rem; color: var(--tinta-suave); }
+    .passos strong { color: var(--tinta); }
+
+    /* Modal do novo pedido */
+    #novoPedidoModal .modal-dialog { max-width: 640px; }
+    body.tema #novoPedidoModal .modal-content,
+    body.tema #detalhesPedidoModal .modal-content { padding: 8px; border-radius: 24px; }
+    .item-lista { padding: 6px 0; }
+    .total-pedido {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding: 14px 16px;
+        border-radius: 14px;
+        box-shadow: var(--afundado);
+        font-weight: 700;
+    }
+    :root[data-theme="dark"] .total-pedido { background: rgba(0, 0, 0, .25); }
+    .total-pedido span:last-child { font-family: var(--fonte-titulo); font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+
+    @media (max-width: 1199.98px) {
+        .balcao { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (max-width: 767.98px) {
+        .colunas-balcao { grid-template-columns: minmax(0, 1fr); }
+        .balcao .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        .balcao .kpi { padding: 14px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set preparando = pedidos|selectattr('status', 'equalto', 'preparando')|list %}
+{% set prontos = pedidos|selectattr('status', 'equalto', 'pronto')|list %}
+{% macro ticket(pedido) -%}
+<article class="cartao ticket">
+    <div class="ticket-topo">
+        <h3>{{ pedido.cliente_nome }}</h3>
+        <span class="total">{{ pedido.total|formatar_moeda }}</span>
+    </div>
+    <div class="meta">Pedido nº {{ pedido.id }} · {{ pedido.data|data_br }}</div>
+    {% if pedido.status == 'preparando' %}
+    <button type="button" class="btn-vidro cta acao-principal" onclick="atualizarStatus({{ pedido.id }}, 'pronto')">Marcar como pronto</button>
+    {% else %}
+    <button type="button" class="btn-vidro cta acao-principal" onclick="finalizarPedido({{ pedido.id }})">Entregue ao cliente</button>
+    {% endif %}
+    <div class="acoes-ticket">
+        {% if pedido.status == 'pronto' %}
+        <button type="button" class="btn-vidro icone" onclick="atualizarStatus({{ pedido.id }}, 'preparando')" aria-label="Voltar o pedido de {{ pedido.cliente_nome }} para o preparo" title="Voltar ao preparo">
+            <i class="fas fa-rotate-left" aria-hidden="true"></i>
+        </button>
+        {% endif %}
+        <button type="button" class="btn-vidro icone" onclick="verDetalhes({{ pedido.id }})" aria-label="Detalhes do pedido de {{ pedido.cliente_nome }}">
+            <i class="far fa-eye" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn-vidro icone perigo" onclick="cancelarPedido({{ pedido.id }})" aria-label="Cancelar pedido de {{ pedido.cliente_nome }}">
+            <i class="fas fa-xmark" aria-hidden="true"></i>
+        </button>
+    </div>
+</article>
+{%- endmacro %}
+
+<div class="balcao">
+    <div>
+        <div class="kpis">
+            <div class="cartao kpi"><div class="rotulo">Na cozinha</div><div class="valor">{{ preparando|length }}</div></div>
+            <div class="cartao kpi"><div class="rotulo">Prontos</div><div class="valor">{{ prontos|length }}</div></div>
+            <div class="cartao kpi"><div class="rotulo">Ativos</div><div class="valor">{{ pedidos|length }}</div></div>
+        </div>
+
+        <div class="colunas-balcao" id="listaPedidos">
+            <section aria-labelledby="col-preparo">
+                <h2 class="coluna-titulo" id="col-preparo"><span class="chip st-preparando">Na cozinha</span></h2>
+                {% for pedido in preparando %}{{ ticket(pedido) }}{% else %}
+                <div class="cartao coluna-vazia">Nada na cozinha agora.</div>
+                {% endfor %}
+            </section>
+            <section aria-labelledby="col-prontos">
+                <h2 class="coluna-titulo" id="col-prontos"><span class="chip st-pronto">Prontos para retirar</span></h2>
+                {% for pedido in prontos %}{{ ticket(pedido) }}{% else %}
+                <div class="cartao coluna-vazia">Nenhum pedido esperando retirada.</div>
+                {% endfor %}
+            </section>
+        </div>
+    </div>
+
+    <aside class="lateral-balcao adm-pilha">
+        <section class="cartao" aria-labelledby="titulo-tv">
+            <div class="cartao-cabeca"><div><h2 id="titulo-tv">Tela da TV</h2><p>Abra este endereço no navegador da Smart TV</p></div></div>
+            <div class="campo-link">
+                <label class="visually-hidden" for="urlPublica">Endereço da tela da TV</label>
+                <input type="text" class="form-control" id="urlPublica" value="{{ request.base_url }}express/tela_publica" readonly>
+                <button type="button" class="btn-vidro icone" onclick="copiarUrl()" aria-label="Copiar endereço">
+                    <i class="far fa-copy" aria-hidden="true"></i>
+                </button>
+            </div>
+        </section>
+        <section class="cartao" aria-labelledby="titulo-como">
+            <div class="cartao-cabeca"><div><h2 id="titulo-como">Como funciona</h2></div></div>
+            <ol class="passos">
+                <li><strong>Novo pedido:</strong> anote o nome do cliente e os itens.</li>
+                <li><strong>Na cozinha:</strong> o nome aparece na TV como em preparo.</li>
+                <li><strong>Pronto:</strong> a TV chama o cliente para retirar.</li>
+                <li><strong>Entregue:</strong> o pedido sai da tela.</li>
+            </ol>
+        </section>
+    </aside>
+</div>
+
+<!-- Modal Novo Pedido - ATUALIZADO -->
+<div class="modal fade" id="novoPedidoModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Novo pedido no balcão</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formNovoPedido">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Nome do Cliente *</label>
+                        <input type="text" class="form-control form-control-lg" name="nome_cliente" required
+                               placeholder="Digite o nome do cliente">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Telefone (opcional)</label>
+                        <input type="text" class="form-control" name="telefone_cliente"
+                               placeholder="(11) 99999-9999">
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Itens do Pedido *</label>
+                        <div id="itensContainer" class="mb-3">
+                            <!-- Itens serão adicionados aqui -->
+                        </div>
+                        <button type="button" class="btn-vidro w-100" onclick="adicionarItem()">
+                            <i class="fas fa-plus" aria-hidden="true"></i> Adicionar item
+                        </button>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Observações do Pedido</label>
+                        <textarea class="form-control" name="observacoes" rows="3" 
+                                  placeholder="Ex: Sem cebola, ponto da carne, embalagem separada..."></textarea>
+                        <div class="form-text">Informações importantes para a cozinha</div>
+                    </div>
+                    
+                    <div class="total-pedido"><span>Total</span><span>R$ <span id="totalPedido">0,00</span></span></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-vidro" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn-vidro cta" onclick="criarPedido()">Mandar para a cozinha</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Detalhes do Pedido - NOVO -->
+<div class="modal fade" id="detalhesPedidoModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Detalhes do pedido</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body" id="detalhesPedidoContent">
+                <!-- Conteúdo carregado via JavaScript -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-vidro" data-bs-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let itensCount = 0;
+    
+    // Atualizar relógio em tempo real
+    function atualizarRelogio() {
+        const agora = new Date();
+        const hora = agora.getHours().toString().padStart(2, '0');
+        const minuto = agora.getMinutes().toString().padStart(2, '0');
+        const relogio = document.getElementById('currentTime');
+        if (relogio) relogio.textContent = `${hora}:${minuto}`;
+    }
+    
+    // Função para formatar a data do pedido
+    function formatarDataPedido(dataString) {
+        try {
+            const data = new Date(dataString);
+            if (isNaN(data.getTime())) {
+                return dataString; // Retorna original se não for uma data válida
+            }
+            
+            const dia = data.getDate().toString().padStart(2, '0');
+            const mes = (data.getMonth() + 1).toString().padStart(2, '0');
+            const ano = data.getFullYear();
+            const hora = data.getHours().toString().padStart(2, '0');
+            const minuto = data.getMinutes().toString().padStart(2, '0');
+            
+            return `${dia}/${mes}/${ano} ${hora}:${minuto}`;
+        } catch (e) {
+            return dataString;
+        }
+    }
+    
+    // Aplicar formatação de data a todos os pedidos
+    function formatarDatasPedidos() {
+        document.querySelectorAll('[id^="hora-"]').forEach(element => {
+            const dataOriginal = element.textContent.trim();
+            const dataFormatada = formatarDataPedido(dataOriginal);
+            element.textContent = dataFormatada;
+        });
+    }
+    
+    setInterval(atualizarRelogio, 1000);
+    atualizarRelogio();
+    
+    // Formatas as datas quando a página carrega
+    document.addEventListener('DOMContentLoaded', function() {
+        formatarDatasPedidos();
+        adicionarItem();
+        
+        // Destacar o menu do Sistema Express
+        const menuExpress = document.getElementById('menu-express');
+        if (menuExpress) {
+            menuExpress.classList.add('active');
+        }
+    });
+    
+    function adicionarItem() {
+        itensCount++;
+        const html = `
+            <div class="item-lista" id="item-${itensCount}">
+                <div class="row g-2 align-items-center">
+                    <div class="col-5">
+                        <input type="text" class="form-control" 
+                               placeholder="Nome do item" onchange="calcularTotal()">
+                    </div>
+                    <div class="col-2">
+                        <input type="number" class="form-control" 
+                               placeholder="Qtd" value="1" min="1" onchange="calcularTotal()">
+                    </div>
+                    <div class="col-3">
+                        <input type="number" class="form-control" 
+                               placeholder="Preço" step="0.01" min="0" onchange="calcularTotal()">
+                    </div>
+                    <div class="col-2">
+                        <button type="button" class="btn-vidro icone w-100" aria-label="Remover item"
+                                onclick="removerItem(${itensCount})">
+                            <i class="far fa-trash-can" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.getElementById('itensContainer').insertAdjacentHTML('beforeend', html);
+        calcularTotal();
+    }
+    
+    function removerItem(id) {
+        const item = document.getElementById(`item-${id}`);
+        if (item) {
+            item.remove();
+            calcularTotal();
+        }
+    }
+    
+    // Atualize a função calcularTotal para usar vírgula:
+function calcularTotal() {
+    let total = 0;
+    const itens = document.querySelectorAll('.item-lista');
+    
+    itens.forEach(item => {
+        const qtdInput = item.querySelector('input[placeholder="Qtd"]');
+        const precoInput = item.querySelector('input[placeholder="Preço"]');
+        
+        const qtd = parseFloat(qtdInput?.value) || 0;
+        const preco = parseFloat(precoInput?.value) || 0;
+        total += qtd * preco;
+    });
+    
+    // Formata com vírgula em vez de ponto
+    document.getElementById('totalPedido').textContent = total.toFixed(2).replace('.', ',');
+}
+    
+    function criarPedido() {
+        const nomeCliente = document.querySelector('input[name="nome_cliente"]').value.trim();
+        const total = document.getElementById('totalPedido').textContent;
+        
+        if (!nomeCliente) {
+            alert('Por favor, informe o nome do cliente.');
+            return;
+        }
+        
+        let itensString = '';
+        const itens = document.querySelectorAll('.item-lista');
+        let itensValidos = 0;
+        
+        itens.forEach(item => {
+            const nomeInput = item.querySelector('input[placeholder="Nome do item"]');
+            const qtdInput = item.querySelector('input[placeholder="Qtd"]');
+            const precoInput = item.querySelector('input[placeholder="Preço"]');
+            
+            const nome = nomeInput?.value.trim();
+            const qtd = qtdInput?.value;
+            const preco = precoInput?.value;
+            
+            if (nome && qtd && preco) {
+                itensString += `${nome}:${qtd}:${preco};`;
+                itensValidos++;
+            }
+        });
+        
+        if (itensValidos === 0) {
+            alert('Por favor, adicione pelo menos um item válido ao pedido.');
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('nome_cliente', nomeCliente);
+        formData.append('total', total);
+        formData.append('itens', itensString);
+        
+        fetch('{{ url_for("express_novo_pedido") }}', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Erro ao criar pedido: ' + (data.error || 'Erro desconhecido'));
+            }
+        })
+        .catch(error => {
+            alert('Erro de conexão: ' + error.message);
+        });
+    }
+    
+    function atualizarStatus(pedidoId, status) {
+        const formData = new FormData();
+        formData.append('status', status);
+        
+        fetch(`/express/atualizar_status/${pedidoId}`, {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Erro ao atualizar status: ' + (data.error || 'Erro desconhecido'));
+            }
+        });
+    }
+    
+    function verDetalhes(pedidoId) {
+        alert('Detalhes do pedido #' + pedidoId + '\n\nEsta funcionalidade será implementada em breve!');
+    }
+    
+    function finalizarPedido(pedidoId) {
+        if (confirm('Tem certeza que deseja finalizar o pedido #' + pedidoId + '?\n\nEsta ação marcará o pedido como entregue.')) {
+            fetch(`/express/finalizar/${pedidoId}`, {
+                method: 'POST'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert('Erro ao finalizar pedido: ' + (data.error || 'Erro desconhecido'));
+                }
+            });
+        }
+    }
+    
+    function copiarUrl() {
+        const urlInput = document.getElementById('urlPublica');
+        urlInput.select();
+        urlInput.setSelectionRange(0, 99999);
+        document.execCommand('copy');
+        alert('URL copiada para a área de transferência!');
+    }
+
+    // Função para ver detalhes do pedido
+function verDetalhes(pedidoId) {
+    fetch(`/express/detalhes/${pedidoId}`)
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            exibirDetalhesPedido(data);
+        } else {
+            alert('Erro ao carregar detalhes: ' + (data.error || 'Erro desconhecido'));
+        }
+    })
+    .catch(error => {
+        alert('Erro de conexão: ' + error.message);
+    });
+}
+
+// Função para exibir detalhes no modal
+function exibirDetalhesPedido(data) {
+    const pedido = data.pedido;
+    const itens = data.itens;
+    
+    let html = `
+        <div class="row">
+            <div class="col-md-6">
+                <h6><i class="fas fa-user"></i> Cliente</h6>
+                <p><strong>${pedido.cliente_nome || 'Não informado'}</strong></p>
+            </div>
+            <div class="col-md-6">
+                <h6><i class="fas fa-hashtag"></i> Pedido</h6>
+                <p><strong>#${pedido.id}</strong></p>
+            </div>
+        </div>
+        
+        <div class="row mb-3">
+            <div class="col-md-6">
+                <h6><i class="fas fa-clock"></i> Data/Hora</h6>
+                <p>${formatarDataPedido(pedido.data)}</p>
+            </div>
+            <div class="col-md-6">
+                <h6><i class="fas fa-credit-card"></i> Pagamento</h6>
+                <p>${pedido.metodo_pagamento || 'Express'}</p>
+            </div>
+        </div>
+        
+        <h6><i class="fas fa-utensils"></i> Itens do Pedido</h6>
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th class="text-center">Qtd</th>
+                        <th class="text-end">Preço Unit.</th>
+                        <th class="text-end">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody>
+    `;
+    
+    itens.forEach(item => {
+        const subtotal = item.quantidade * item.preco_unitario;
+        html += `
+            <tr>
+                <td>${item.prato_nome}</td>
+                <td class="text-center">${item.quantidade}</td>
+                <td class="text-end">R$ ${item.preco_unitario.toFixed(2).replace('.', ',')}</td>
+                <td class="text-end">R$ ${subtotal.toFixed(2).replace('.', ',')}</td>
+            </tr>
+        `;
+    });
+    
+    html += `
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="3" class="text-end">Total:</th>
+                        <th class="text-end">R$ ${pedido.total.toFixed(2).replace('.', ',')}</th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    `;
+    
+    // Adicionar observações se existirem
+    if (pedido.observacoes) {
+        html += `
+            <h6><i class="fas fa-sticky-note"></i> Observações</h6>
+            <div class="alert alert-info">
+                ${pedido.observacoes}
+            </div>
+        `;
+    }
+    
+    document.getElementById('detalhesPedidoContent').innerHTML = html;
+    const modal = new bootstrap.Modal(document.getElementById('detalhesPedidoModal'));
+    modal.show();
+}
+
+// Função para cancelar pedido
+function cancelarPedido(pedidoId) {
+    if (confirm('Tem certeza que deseja CANCELAR o pedido #' + pedidoId + '?\n\nEsta ação não pode ser desfeita.')) {
+        fetch(`/express/cancelar/${pedidoId}`, {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Erro ao cancelar pedido: ' + (data.error || 'Erro desconhecido'));
+            }
+        });
+    }
+}
+
+// Atualizar a função criarPedido para incluir observações
+function criarPedido() {
+    const nomeCliente = document.querySelector('input[name="nome_cliente"]').value.trim();
+    const telefoneCliente = document.querySelector('input[name="telefone_cliente"]').value.trim();
+    const observacoes = document.querySelector('textarea[name="observacoes"]').value.trim();
+    const total = document.getElementById('totalPedido').textContent;
+    
+    if (!nomeCliente) {
+        alert('Por favor, informe o nome do cliente.');
+        return;
+    }
+    
+    let itensString = '';
+    const itens = document.querySelectorAll('.item-lista');
+    let itensValidos = 0;
+    
+    itens.forEach(item => {
+        const nomeInput = item.querySelector('input[placeholder="Nome do item"]');
+        const qtdInput = item.querySelector('input[placeholder="Qtd"]');
+        const precoInput = item.querySelector('input[placeholder="Preço"]');
+        
+        const nome = nomeInput?.value.trim();
+        const qtd = qtdInput?.value;
+        const preco = precoInput?.value;
+        
+        if (nome && qtd && preco) {
+            itensString += `${nome}:${qtd}:${preco};`;
+            itensValidos++;
+        }
+    });
+    
+    if (itensValidos === 0) {
+        alert('Por favor, adicione pelo menos um item válido ao pedido.');
+        return;
+    }
+    
+    const formData = new FormData();
+    formData.append('nome_cliente', nomeCliente);
+    formData.append('telefone_cliente', telefoneCliente);
+    formData.append('observacoes', observacoes);
+    formData.append('total', total);
+    formData.append('itens', itensString);
+    
+    fetch('{{ url_for("express_novo_pedido") }}', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Erro ao criar pedido: ' + (data.error || 'Erro desconhecido'));
+        }
+    })
+    .catch(error => {
+        alert('Erro de conexão: ' + error.message);
+    });
+}
+</script>
+{% endblock %}
+[file content end]

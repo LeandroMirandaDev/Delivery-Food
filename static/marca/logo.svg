@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#7A2E3B" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Casa Roma: um arco romano duplo sobre a soleira -->
+  <path d="M14 52V30a18 18 0 0 1 36 0v22" stroke-width="3.2"/>
+  <path d="M22 52V32a10 10 0 0 1 20 0v20" stroke-width="1.8"/>
+  <path d="M9 52h46" stroke-width="3.2"/>
+  <circle cx="32" cy="8.5" r="2.2" fill="#7A2E3B" stroke="none"/>
+</svg>

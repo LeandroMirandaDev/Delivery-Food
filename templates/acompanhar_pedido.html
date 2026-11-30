@@ -1,0 +1,110 @@
+{% extends "menu_base.html" %}
+{% from "partials/ilustracoes.html" import nicho %}
+
+{% block title %}Pedido nº {{ pedido.id }} | {{ marca.nome }}{% endblock %}
+{% block page_title %}Pedido nº {{ pedido.id }}{% endblock %}
+
+{# Enquanto o pedido anda, a página se atualiza sozinha #}
+{% block head_extra %}
+{% if pedido.status in ['pendente', 'finalizado', 'preparando', 'pronto', 'saiu_entrega'] %}
+<meta http-equiv="refresh" content="30">
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{% set estados = {
+    'pendente':     ('prato',  'Pedido recebido',          'Estamos confirmando o pagamento. Assim que ele for aprovado, o pedido vai para a cozinha.'),
+    'finalizado':   ('prato',  'Pedido recebido',          'Pagamento confirmado. Seu pedido já está na fila da cozinha.'),
+    'preparando':   ('panela', 'Seu pedido está no fogo',  'A cozinha começou o preparo. Avisamos aqui quando ele sair para entrega.'),
+    'pronto':       ('sino',   'Pedido pronto',            'Está tudo pronto. Já vamos chamar seu nome no balcão.'),
+    'saiu_entrega': ('sacola', 'Saiu para entrega',        'Seu pedido está a caminho. Quando chegar, confirme o recebimento logo abaixo.'),
+    'entregue':     ('sino',   'Pedido entregue',          'Esperamos que tenha sido como comida de casa.'),
+    'cancelado':    (none,     'Pedido cancelado',         'Se tiver alguma dúvida sobre o cancelamento, fale com a gente pelo telefone ou WhatsApp.'),
+} %}
+{% set estado = estados.get(pedido.status, ('prato', 'Pedido recebido', '')) %}
+{% set passo_atual = {'pendente': 0, 'finalizado': 0, 'preparando': 1, 'pronto': 1, 'saiu_entrega': 2, 'entregue': 3}.get(pedido.status, -1) %}
+
+<section class="cartao mensagem" aria-labelledby="titulo-status">
+    {% if estado[0] %}{{ nicho(estado[0], pequeno=true) }}{% endif %}
+    <h2 id="titulo-status">{{ estado[1] }}</h2>
+    {% if estado[2] %}<p>{{ estado[2] }}</p>{% endif %}
+
+    {% if passo_atual >= 0 %}
+    <ol class="andamento" aria-label="Andamento do pedido">
+        {% for rotulo in ['Pedido recebido', 'Na cozinha', 'Saiu para entrega', 'Entregue'] %}
+        {% set classe = 'feito' if loop.index0 < passo_atual or (loop.index0 == passo_atual and passo_atual == 3) else ('atual' if loop.index0 == passo_atual else '') %}
+        <li class="{{ classe }}" {% if classe == 'atual' %}aria-current="step"{% endif %}>
+            <span class="passo" aria-hidden="true">
+                {% if classe == 'feito' %}<i class="fas fa-check" style="font-size: .62rem"></i>{% endif %}
+            </span>
+            {{ rotulo }}
+        </li>
+        {% endfor %}
+    </ol>
+    {% endif %}
+
+    {% if pedido.status == 'saiu_entrega' and dono %}
+    <form action="{{ url_for('confirmar_recebimento', pedido_id=pedido.id) }}" method="POST" style="width: 100%; display: flex; justify-content: center">
+        <button type="submit" class="btn-vidro cta">Confirmar que recebi</button>
+    </form>
+    {% elif pedido.status == 'entregue' and dono %}
+    <form action="{{ url_for('pedir_novamente', pedido_id=pedido.id) }}" method="POST" style="width: 100%; display: flex; justify-content: center">
+        <button type="submit" class="btn-vidro cta">Pedir de novo</button>
+    </form>
+    {% endif %}
+</section>
+
+<section class="cartao" aria-labelledby="titulo-itens">
+    <h2 id="titulo-itens" style="font-size: 1.35rem; margin: 0 0 6px">Itens do pedido</h2>
+    <ul class="itens">
+        {% for item in pedido.itens %}
+        <li>
+            {% if item.prato_imagem and item.prato_imagem != 'express.png' %}
+            <img src="{{ url_for('static', filename='imagens/' + item.prato_imagem) }}" alt="">
+            {% endif %}
+            <span><span class="qtd">{{ item.quantidade }}×</span> {{ item.prato_nome }}</span>
+            <span class="valor">{{ (item.preco_unitario * item.quantidade)|formatar_moeda }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    <dl class="totais">
+        {% if pedido.frete %}<dt>Entrega</dt><dd>{{ pedido.frete|formatar_moeda }}</dd>{% endif %}
+        {% if pedido.metodo_pagamento %}<dt>Pagamento</dt><dd>{{ {'credito': 'Cartão de crédito', 'debito': 'Cartão de débito', 'pix': 'PIX', 'express': 'No balcão'}.get(pedido.metodo_pagamento, pedido.metodo_pagamento) }}</dd>{% endif %}
+        <dt class="total">Total</dt><dd class="total">{{ pedido.total|formatar_moeda }}</dd>
+    </dl>
+</section>
+
+{% if recem_entregue %}
+<!-- Fecha o ciclo do pedido com um "bom apetite" -->
+<div class="modal fade" id="modalEntregue" tabindex="-1" aria-labelledby="modalEntregueTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-mensagem">
+        <div class="modal-content">
+            <button type="button" class="btn-vidro icone fechar" data-bs-dismiss="modal" aria-label="Fechar">
+                <i class="fas fa-xmark" aria-hidden="true"></i>
+            </button>
+            <div class="mensagem">
+                {{ nicho('sino') }}
+                <h2 id="modalEntregueTitulo">Bom apetite!</h2>
+                <p>Seu pedido chegou. Obrigado por pedir na {{ marca.nome }}. Volte quando bater saudade de comida de casa.</p>
+                <form action="{{ url_for('pedir_novamente', pedido_id=pedido.id) }}" method="POST" style="width: 100%; display: flex; justify-content: center">
+                    <button type="submit" class="btn-vidro cta">Pedir de novo</button>
+                </form>
+                <a href="{{ url_for('meus_pedidos') }}" class="link-discreto">Ver meus pedidos</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if recem_entregue %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEntregue')).show();
+        // Tira o ?recebido=1 do endereço para o modal não voltar ao recarregar
+        history.replaceState(null, '', location.pathname);
+    });
+</script>
+{% endif %}
+{% endblock %}

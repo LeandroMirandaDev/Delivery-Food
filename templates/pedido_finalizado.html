@@ -1,0 +1,15 @@
+{% extends "menu_base.html" %}
+{% from "partials/ilustracoes.html" import nicho %}
+
+{% block title %}Pedido confirmado | {{ marca.nome }}{% endblock %}
+{% block cabecalho %}{% endblock %}
+
+{% block content %}
+<section class="cartao cartao-estreito mensagem" style="margin: 24px auto 0" aria-labelledby="titulo-confirmado">
+    {{ nicho('panela') }}
+    <h2 id="titulo-confirmado">Pedido confirmado</h2>
+    <p>Recebemos o pedido nº {{ pedido_id }}. A cozinha já foi avisada, e você acompanha cada etapa por aqui.</p>
+    <a href="{{ url_for('acompanhar_pedido', pedido_id=pedido_id) }}" class="btn-vidro cta">Acompanhar pedido</a>
+    <a href="{{ url_for('cardapio') }}" class="link-discreto">Voltar ao cardápio</a>
+</section>
+{% endblock %}

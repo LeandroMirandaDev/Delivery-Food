@@ -1,0 +1,95 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Pedidos{% endblock %}
+{% block subtitulo %}Acompanhe e atualize o andamento de cada pedido.{% endblock %}
+
+{% block extra_css %}
+<style>
+    .tabela-pedidos .cliente { font-weight: 600; }
+    .tabela-pedidos .quando { color: var(--tinta-suave); white-space: nowrap; }
+    body.tema .tabela-pedidos .form-select { width: 200px; height: 40px; padding: 0 2.25rem 0 .8rem; font-size: .88rem; }
+    .tabela-pedidos .acoes-linha { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+    .tabela-pedidos tr.cancelado td:not(:last-child) { color: var(--tinta-fraca); }
+    .vazio-lista { color: var(--tinta-suave); margin: 0; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set validos = pedidos|rejectattr('status', 'equalto', 'cancelado')|list %}
+<div class="kpis">
+    <div class="cartao kpi">
+        <div class="rotulo">Pedidos</div>
+        <div class="valor">{{ pedidos|length }}</div>
+        <div class="nota">no total</div>
+    </div>
+    <div class="cartao kpi">
+        <div class="rotulo">Vendido</div>
+        <div class="valor">{{ validos|sum(attribute='total')|formatar_moeda }}</div>
+        <div class="nota">sem os cancelados</div>
+    </div>
+    <div class="cartao kpi">
+        <div class="rotulo">Na cozinha</div>
+        <div class="valor">{{ pedidos|selectattr('status', 'equalto', 'preparando')|list|length }}</div>
+        <div class="nota">em preparo agora</div>
+    </div>
+    <div class="cartao kpi">
+        <div class="rotulo">Cancelados</div>
+        <div class="valor">{{ pedidos|selectattr('status', 'equalto', 'cancelado')|list|length }}</div>
+        <div class="nota">no total</div>
+    </div>
+</div>
+
+<section class="cartao" aria-labelledby="titulo-tabela">
+    <div class="cartao-cabeca">
+        <div>
+            <h2 id="titulo-tabela">Todos os pedidos</h2>
+            <p>Do mais recente para o mais antigo. Mudar o status avisa o cliente na página do pedido.</p>
+        </div>
+    </div>
+
+    {% if pedidos %}
+    <div class="tabela-caixa">
+        <table class="table tabela-pedidos">
+            <thead>
+                <tr>
+                    <th scope="col">Pedido</th>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Quando</th>
+                    <th scope="col" class="num">Total</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"><span class="visually-hidden">Ações</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pedido in pedidos %}
+                <tr class="{{ 'cancelado' if pedido.status == 'cancelado' }}">
+                    <td><strong>nº {{ pedido.id }}</strong></td>
+                    <td class="cliente">{{ pedido.cliente_nome or 'Sem nome' }}</td>
+                    <td class="quando">{{ pedido.data|data_br }}</td>
+                    <td class="num"><strong>{{ pedido.total|formatar_moeda }}</strong></td>
+                    <td><span class="chip st-{{ pedido.status }}">{{ pedido.status|status_pedido }}</span></td>
+                    <td>
+                        <div class="acoes-linha">
+                            <form action="{{ url_for('atualizar_status', pedido_id=pedido.id) }}" method="POST">
+                                <label class="visually-hidden" for="status-{{ pedido.id }}">Mudar status do pedido {{ pedido.id }}</label>
+                                <select id="status-{{ pedido.id }}" name="status" class="form-select" onchange="this.form.submit()">
+                                    {% for valor, nome in [('pendente', 'Aguardando pagamento'), ('finalizado', 'Pagamento confirmado'), ('preparando', 'Na cozinha'), ('pronto', 'Pronto'), ('saiu_entrega', 'Saiu para entrega'), ('entregue', 'Entregue'), ('cancelado', 'Cancelado')] %}
+                                    <option value="{{ valor }}" {% if pedido.status == valor %}selected{% endif %}>{{ nome }}</option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+                            <a href="{{ url_for('acompanhar_pedido', pedido_id=pedido.id) }}" class="btn-vidro icone" aria-label="Ver detalhes do pedido {{ pedido.id }}">
+                                <i class="far fa-eye" aria-hidden="true"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="vazio-lista">Nenhum pedido ainda. Eles aparecem aqui assim que um cliente finalizar a compra.</p>
+    {% endif %}
+</section>
+{% endblock %}

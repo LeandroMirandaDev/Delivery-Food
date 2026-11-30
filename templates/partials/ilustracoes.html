@@ -1,0 +1,64 @@
+{#
+  Ilustrações em traço único da casa.
+  O traço usa currentColor: a cor vem do CSS (.nicho), que aplica a cor da marca
+  no tema claro e um tom perolado no escuro. Trocar a cor da marca no painel
+  muda todas as ilustrações juntas.
+
+  Uso:
+    {% from "partials/ilustracoes.html" import nicho %}
+    {{ nicho('panela') }}            -> cadeira | prato | panela | sacola | sino
+    {{ nicho('panela', pequeno=true) }}
+#}
+
+{% macro ilustracao(nome, tamanho=104) -%}
+<svg class="ilustracao" width="{{ tamanho }}" height="{{ tamanho }}" viewBox="0 0 120 120" fill="none"
+     stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"
+     aria-hidden="true" focusable="false">
+{%- if nome == 'cadeira' %}
+  <path d="M42 64V30a18 18 0 0 1 36 0v34"/>
+  <path d="M52 62V35M60 62V28M68 62V35" stroke-width="1.6"/>
+  <ellipse cx="60" cy="68" rx="27" ry="6"/>
+  <path d="M37 71l-6 34M83 71l6 34M48 74l-2 28M72 74l2 28"/>
+  <path d="M41 90h38" stroke-width="1.6"/>
+  <path d="M16 108h88" stroke-width="1.6"/>
+{%- elif nome == 'prato' %}
+  <circle cx="60" cy="62" r="29"/>
+  <circle cx="60" cy="62" r="19" stroke-width="1.6"/>
+  <path d="M16 38v13M21 38v13M26 38v13M16 51a5 5 0 0 0 10 0M21 56v34"/>
+  <path d="M100 38c5 7 5 17 0 22v30"/>
+{%- elif nome == 'panela' %}
+  <g class="vapor" stroke-width="1.8">
+    <path d="M46 42c-4-4 4-8 0-12s4-8 0-12"/>
+    <path d="M60 38c-4-4 4-8 0-12s4-8 0-12"/>
+    <path d="M74 42c-4-4 4-8 0-12s4-8 0-12"/>
+  </g>
+  <path d="M56 51h8"/>
+  <path d="M34 62a26 10 0 0 1 52 0" stroke-width="1.8"/>
+  <path d="M26 62h68"/>
+  <path d="M30 62v24a10 10 0 0 0 10 10h40a10 10 0 0 0 10-10V62"/>
+  <path d="M30 71h-8M90 71h8"/>
+  <path d="M18 104h84" stroke-width="1.6"/>
+{%- elif nome == 'sacola' %}
+  <path d="M18 66h10M14 76h12M20 86h8" stroke-width="1.6"/>
+  <path d="M50 50v-6a10 10 0 0 1 20 0v6"/>
+  <path d="M38 50l5-9h34l5 9" stroke-width="1.6"/>
+  <path d="M38 50h44l-4 46H42z"/>
+  <path d="M52 64h16" stroke-width="1.6"/>
+  <path d="M18 104h84" stroke-width="1.6"/>
+{%- elif nome == 'sino' %}
+  <path d="M31 44l-6-6M89 44l6-6M42 34l-3-8M78 34l3-8" stroke-width="1.8"/>
+  <path d="M60 54v-8M53 46h14"/>
+  <path d="M30 84a30 30 0 0 1 60 0"/>
+  <path d="M44 74a18 18 0 0 1 8-10" stroke-width="1.6"/>
+  <path d="M22 84h76"/>
+  <path d="M28 92h64" stroke-width="1.6"/>
+  <path d="M18 104h84" stroke-width="1.6"/>
+{%- endif %}
+</svg>
+{%- endmacro %}
+
+{% macro nicho(nome, pequeno=false) -%}
+<div class="nicho nicho-{{ nome }}{{ ' nicho-pequeno' if pequeno }}">
+  {{ ilustracao(nome, 96 if pequeno else 104) }}
+</div>
+{%- endmacro %}

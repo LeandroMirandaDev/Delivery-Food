@@ -1,0 +1,216 @@
+{% extends "menu_base.html" %}
+
+{% block title %}Cardápio - {{ info.nome }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Busca */
+    .busca {
+        display: flex;
+        gap: 10px;
+        max-width: 560px;
+        margin: 0 0 40px;
+    }
+    .busca .form-control { height: 48px; border-radius: var(--raio-pill); padding-left: 1.25rem; }
+    .busca .btn-vidro { height: 48px; width: 48px; border-radius: 50%; }
+
+    /* Seções */
+    .secao { margin-bottom: 56px; }
+    .secao-titulo {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        font-size: 1.75rem;
+        margin: 0 0 20px;
+    }
+    .secao-titulo small {
+        font-family: var(--fonte-texto);
+        font-size: .8rem;
+        font-weight: 600;
+        color: var(--tinta-fraca);
+    }
+
+    .grade {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 24px;
+    }
+
+    /* Cartão de prato */
+    .prato {
+        display: flex;
+        flex-direction: column;
+        border-radius: var(--raio-lg);
+        background: var(--superficie-alta);
+        border: 1px solid var(--linha);
+        box-shadow: var(--relevo);
+        -webkit-backdrop-filter: var(--vidro-blur);
+        backdrop-filter: var(--vidro-blur);
+        overflow: hidden;
+    }
+    :root:not([data-theme="dark"]) .prato { background: var(--fundo); border-color: transparent; }
+
+    .prato-foto {
+        margin: 10px 10px 0;
+        border-radius: calc(var(--raio-lg) - 8px);
+        overflow: hidden;
+        aspect-ratio: 4 / 3;
+        background: var(--superficie);
+    }
+    .prato-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .prato-corpo { display: flex; flex-direction: column; flex: 1; padding: 18px 20px 20px; }
+    .prato-nome { font-size: 1.25rem; margin: 0 0 6px; }
+    .prato-desc { color: var(--tinta-suave); font-size: .92rem; margin: 0 0 18px; flex: 1; }
+
+    .prato-rodape { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .preco {
+        font-weight: 700;
+        font-size: 1.1rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--marca);
+        margin: 0;
+    }
+    :root[data-theme="dark"] .preco { color: var(--tinta); }
+
+    .prato form { display: flex; align-items: center; gap: 8px; }
+    .prato input[name="quantidade"] {
+        width: 56px;
+        height: var(--botao);
+        text-align: center;
+        padding: 0 4px;
+        border-radius: var(--raio-sm);
+    }
+
+    /* Prato do dia: horizontal e maior, é o destaque da página */
+    .prato.destaque { flex-direction: row; }
+    .prato.destaque + .prato.destaque { margin-top: 24px; }
+    .prato.destaque .prato-foto { flex: 0 0 46%; aspect-ratio: auto; min-height: 280px; margin: 10px 0 10px 10px; }
+    .prato.destaque .prato-corpo { padding: 28px 32px; justify-content: center; }
+    .prato.destaque .prato-nome { font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.25rem); }
+    .prato.destaque .prato-desc { flex: 0; font-size: 1rem; max-width: 46ch; }
+    .selo {
+        align-self: flex-start;
+        font-size: .78rem;
+        font-weight: 600;
+        color: var(--tinta-suave);
+        margin-bottom: 10px;
+    }
+    .selo i { color: var(--marca); margin-right: 6px; }
+    :root[data-theme="dark"] .selo i { color: var(--tinta); }
+
+    .vazio { color: var(--tinta-fraca); }
+
+    @media (max-width: 759.98px) {
+        .prato.destaque { flex-direction: column; }
+        .prato.destaque .prato-foto { flex: none; aspect-ratio: 4 / 3; min-height: 0; margin: 10px 10px 0; }
+        .prato.destaque .prato-corpo { padding: 18px 20px 20px; }
+        .secao-titulo { font-size: 1.5rem; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% macro foto(prato) -%}
+    <div class="prato-foto">
+        <img src="{{ url_for('static', filename='imagens/' + prato.imagem) if prato.imagem else url_for('static', filename='img/padrao.svg') }}"
+             alt="{{ prato.nome }}" loading="lazy">
+    </div>
+{%- endmacro %}
+
+{% macro adicionar(prato) -%}
+    {% if cliente_logado %}
+    <form action="{{ url_for('adicionar_ao_carrinho') }}" method="POST">
+        <input type="hidden" name="prato_id" value="{{ prato.id }}">
+        <input type="number" name="quantidade" min="1" max="99" value="1" class="form-control" aria-label="Quantidade de {{ prato.nome }}">
+        <button type="submit" class="btn-vidro cta">
+            <i class="fas fa-plus" aria-hidden="true"></i> Adicionar
+        </button>
+    </form>
+    {% else %}
+    <button type="button" class="btn-vidro cta" data-bs-toggle="modal" data-bs-target="#modalCadastro">
+        <i class="fas fa-plus" aria-hidden="true"></i> Adicionar
+    </button>
+    {% endif %}
+{%- endmacro %}
+
+{% macro cartao(prato) -%}
+    <article class="prato">
+        {{ foto(prato) }}
+        <div class="prato-corpo">
+            <h3 class="prato-nome">{{ prato.nome }}</h3>
+            <p class="prato-desc">{{ prato.descricao }}</p>
+            <div class="prato-rodape">
+                <p class="preco">{{ prato.preco|formatar_moeda }}</p>
+                {{ adicionar(prato) }}
+            </div>
+        </div>
+    </article>
+{%- endmacro %}
+
+    <form class="busca" action="{{ url_for('buscar') }}" method="GET" role="search">
+        <input class="form-control" type="search" name="q" value="{{ request.query_params.get('q', '') }}"
+               placeholder="Buscar no cardápio" aria-label="Buscar no cardápio">
+        <button class="btn-vidro" type="submit" aria-label="Buscar"><i class="fas fa-magnifying-glass" aria-hidden="true"></i></button>
+    </form>
+
+    {% if pratos['prato_do_dia'] %}
+    <section class="secao" aria-labelledby="sec-dia">
+        <h2 class="secao-titulo" id="sec-dia">Prato do dia</h2>
+        {% for prato in pratos['prato_do_dia'] %}
+        <article class="prato destaque">
+            {{ foto(prato) }}
+            <div class="prato-corpo">
+                <span class="selo"><i class="fas fa-star" aria-hidden="true"></i>Sugestão da casa hoje</span>
+                <h3 class="prato-nome">{{ prato.nome }}</h3>
+                <p class="prato-desc">{{ prato.descricao }}</p>
+                <div class="prato-rodape">
+                    <p class="preco">{{ prato.preco|formatar_moeda }}</p>
+                    {{ adicionar(prato) }}
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% for chave, titulo in [('marmitas', 'Marmitas'), ('bebidas', 'Bebidas'), ('sobremesas', 'Sobremesas')] %}
+    {% if pratos[chave] %}
+    <section class="secao" aria-labelledby="sec-{{ chave }}">
+        <h2 class="secao-titulo" id="sec-{{ chave }}">
+            {{ titulo }}
+            <small>{{ pratos[chave]|length }} {{ 'opção' if pratos[chave]|length == 1 else 'opções' }}</small>
+        </h2>
+        <div class="grade">
+            {% for prato in pratos[chave] %}{{ cartao(prato) }}{% endfor %}
+        </div>
+    </section>
+    {% endif %}
+    {% endfor %}
+
+    {% if not (pratos['prato_do_dia'] or pratos['marmitas'] or pratos['bebidas'] or pratos['sobremesas']) %}
+    {% from "partials/ilustracoes.html" import nicho %}
+    <section class="cartao cartao-estreito mensagem" aria-labelledby="titulo-vazio">
+        {{ nicho('prato') }}
+        {% if request.query_params.get('q') %}
+        <h2 id="titulo-vazio">Nada com esse nome por aqui</h2>
+        <p>Não encontramos “{{ request.query_params.get('q') }}”. Tente o nome de um ingrediente ou veja o cardápio completo.</p>
+        <a href="{{ url_for('cardapio') }}" class="btn-vidro cta">Ver o cardápio completo</a>
+        {% else %}
+        <h2 id="titulo-vazio">O cardápio está sendo preparado</h2>
+        <p>Os pratos aparecem aqui assim que a cozinha cadastrar. Volte daqui a pouco.</p>
+        {% endif %}
+    </section>
+    {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.querySelectorAll('input[name="quantidade"]').forEach(input => {
+        input.addEventListener('change', function () {
+            if (this.value < 1) this.value = 1;
+            if (this.value > 99) this.value = 99;
+        });
+    });
+</script>
+{% endblock %}

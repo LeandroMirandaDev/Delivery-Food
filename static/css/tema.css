@@ -1,0 +1,930 @@
+/* ==========================================================================
+   Tema "Nácar"
+   Claro: neumorfismo perolado (superfícies da mesma cor do fundo, relevo por sombra).
+   Escuro: vidro fosco sobre um fundo com reflexos de pérola.
+   A cor da marca (--marca) vem do painel admin e é usada com parcimônia.
+   ========================================================================== */
+
+:root {
+  --marca: #7A2E3B;
+
+  --fonte-titulo: "Fraunces", Georgia, "Times New Roman", serif;
+  --fonte-texto: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --raio-sm: 12px;
+  --raio-md: 18px;
+  --raio-lg: 28px;
+  --raio-pill: 999px;
+
+  --nav-altura: 64px;
+  --dock-altura: 68px;
+  --botao: 44px;
+
+  --ease: cubic-bezier(.2, .7, .2, 1);
+}
+
+/* ---------- Claro: pérola ---------- */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --fundo: #E7E8ED;
+  --superficie: #E7E8ED;
+  --superficie-alta: #EDEEF2;
+  --tinta: #262833;
+  --tinta-suave: #5D6070;
+  --tinta-fraca: #8A8D9B;
+  --sombra-escura: rgba(163, 167, 184, .62);
+  --sombra-clara: rgba(255, 255, 255, .92);
+  --linha: rgba(38, 40, 51, .08);
+
+  --relevo: 7px 7px 16px var(--sombra-escura), -7px -7px 16px var(--sombra-clara);
+  --relevo-sutil: 4px 4px 10px var(--sombra-escura), -4px -4px 10px var(--sombra-clara);
+  --afundado: inset 4px 4px 9px var(--sombra-escura), inset -4px -4px 9px var(--sombra-clara);
+
+  /* brilho de nácar: tons quase brancos que mudam com o ângulo */
+  --nacar: conic-gradient(from 200deg at 30% 20%,
+      #F3EEF5, #EAF0F3, #F2EEE8, #ECEEF6, #F3EEF5);
+  --reflexo: rgba(255, 255, 255, .85);
+
+  --botao-fundo: var(--superficie);
+  --botao-borda: transparent;
+  --botao-sombra: var(--relevo-sutil);
+  --botao-sombra-ativa: var(--afundado);
+  --vidro-blur: none;
+
+  --cta-fundo: #2B2D38;
+  --cta-texto: #F4F3F7;
+}
+
+/* ---------- Escuro: vidro fumê ----------
+   Superfícies escuras e translúcidas com desfoque forte sobre os reflexos
+   do fundo, como vidro esfumaçado. A borda superior pega a luz. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --fundo: #101116;
+  --superficie: rgba(24, 25, 33, .50);
+  --superficie-alta: rgba(28, 29, 38, .56);
+  --tinta: #ECEBF2;
+  --tinta-suave: #B9B8C7;
+  --tinta-fraca: #8A8999;
+  --linha: rgba(255, 255, 255, .08);
+
+  --fume-borda: rgba(255, 255, 255, .10);
+  --fume-luz: rgba(255, 255, 255, .24);
+
+  --relevo: 0 18px 50px rgba(0, 0, 0, .50), inset 0 1px 0 rgba(255, 255, 255, .07);
+  --relevo-sutil: 0 8px 26px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .06);
+  --afundado: inset 0 2px 7px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .05);
+
+  --nacar: linear-gradient(135deg, rgba(255,255,255,.10), rgba(255,255,255,.01));
+  --reflexo: rgba(255, 255, 255, .34);
+
+  --botao-fundo: rgba(34, 35, 45, .55);
+  --botao-borda: var(--fume-borda);
+  --botao-sombra: 0 6px 22px rgba(0, 0, 0, .40), inset 0 1px 0 rgba(255, 255, 255, .08);
+  --botao-sombra-ativa: inset 0 2px 7px rgba(0, 0, 0, .5), inset 0 0 0 1px rgba(255, 255, 255, .18);
+  --vidro-blur: blur(22px) saturate(160%);
+
+  --cta-fundo: rgba(244, 242, 247, .94);
+  --cta-texto: #15161C;
+}
+
+/* ---------- Base ---------- */
+html { scroll-padding-top: calc(var(--nav-altura) + 32px); }
+
+body.tema {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--fundo);
+  color: var(--tinta);
+  font-family: var(--fonte-texto);
+  font-size: 1rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: calc(var(--dock-altura) + 48px);
+  transition: background-color .4s var(--ease), color .4s var(--ease);
+}
+
+/* Reflexos de pérola atrás do vidro (só aparecem no escuro) */
+body.tema::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .6s var(--ease);
+  background:
+    radial-gradient(38vmax 32vmax at 10% 6%, rgba(168, 150, 222, .34), transparent 70%),
+    radial-gradient(34vmax 28vmax at 94% 28%, rgba(112, 190, 200, .22), transparent 70%),
+    radial-gradient(30vmax 26vmax at 70% 92%, color-mix(in srgb, var(--marca) 42%, transparent), transparent 72%),
+    radial-gradient(40vmax 34vmax at 18% 100%, rgba(226, 172, 186, .20), transparent 70%);
+}
+:root[data-theme="dark"] body.tema::before { opacity: 1; }
+
+/* No claro, um véu de luz bem suave no topo */
+:root:not([data-theme="dark"]) body.tema {
+  background-image: radial-gradient(80vw 40vh at 50% -10%, rgba(255, 255, 255, .7), transparent 70%);
+  background-attachment: fixed;
+}
+
+body.tema h1, body.tema h2, body.tema h3,
+body.tema .titulo {
+  font-family: var(--fonte-titulo);
+  font-optical-sizing: auto;
+  font-weight: 500;
+  letter-spacing: -.01em;
+  color: var(--tinta);
+}
+
+body.tema a { color: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 3px;
+}
+
+/* ==========================================================================
+   Botão com reflexo de vidro (o efeito original, refinado)
+   ========================================================================== */
+.btn-vidro {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-width: var(--botao);
+  height: var(--botao);
+  padding: 0 .9rem;
+  border-radius: var(--raio-sm);
+  border: 1px solid var(--botao-borda);
+  background: var(--botao-fundo);
+  box-shadow: var(--botao-sombra);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  color: var(--tinta);
+  font: 600 .875rem/1 var(--fonte-texto);
+  text-decoration: none;
+  cursor: pointer;
+  overflow: hidden;
+  transition: box-shadow .3s var(--ease), transform .2s var(--ease), color .3s var(--ease);
+}
+.btn-vidro.icone { width: var(--botao); padding: 0; }
+.btn-vidro i { font-size: 1.05rem; }
+
+/* Nácar: brilho perolado fixo, quase imperceptível */
+.btn-vidro::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--nacar);
+  opacity: .9;
+  pointer-events: none;
+}
+
+/* Vidro no escuro: borda superior/esquerda mais clara, como no código original */
+:root[data-theme="dark"] .btn-vidro {
+  border-top-color: rgba(255, 255, 255, .28);
+  border-left-color: rgba(255, 255, 255, .22);
+}
+
+/* A faixa de luz que atravessa o botão */
+.btn-vidro::before {
+  content: "";
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: 0;
+  width: 46%;
+  background: linear-gradient(90deg, transparent, var(--reflexo), transparent);
+  transform: skewX(-24deg) translateX(-190%);
+  transition: transform .7s var(--ease);
+  pointer-events: none;
+}
+.btn-vidro:hover::before,
+.btn-vidro:focus-visible::before,
+.btn-vidro[aria-expanded="true"]::before {
+  transform: skewX(-24deg) translateX(330%);
+}
+
+.btn-vidro:hover { color: var(--tinta); transform: translateY(-1px); }
+.btn-vidro:active,
+.btn-vidro[aria-current="page"],
+.btn-vidro[aria-expanded="true"] {
+  box-shadow: var(--botao-sombra-ativa);
+  transform: none;
+}
+
+/* Variante de ação principal: grafite no claro, pérola no escuro */
+.btn-vidro.cta {
+  background: var(--cta-fundo);
+  color: var(--cta-texto);
+  border-color: transparent;
+}
+.btn-vidro.cta::after { opacity: 0; }
+.btn-vidro.cta:hover { color: var(--cta-texto); }
+
+/* ==========================================================================
+   Barra superior
+   ========================================================================== */
+.barra {
+  position: sticky;
+  top: 12px;
+  z-index: 1020;
+  margin: 12px auto 0;
+  width: min(1120px, calc(100% - 24px));
+  height: var(--nav-altura);
+  padding: 0 10px 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--raio-md);
+  background: var(--superficie);
+  box-shadow: var(--relevo);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  border: 1px solid var(--botao-borda);
+}
+:root:not([data-theme="dark"]) .barra { background: var(--fundo); }
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  text-decoration: none;
+  color: var(--tinta);
+}
+
+/* Espaço do logo: aceita imagem do cliente ou mostra a inicial */
+.marca-logo {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--raio-sm);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--superficie);
+  box-shadow: var(--afundado);
+}
+.marca-logo img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
+.marca-logo .inicial {
+  font-family: var(--fonte-titulo);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--marca);
+}
+:root[data-theme="dark"] .marca-logo .inicial { color: var(--tinta); }
+
+.marca-nome {
+  font-family: var(--fonte-titulo);
+  font-size: 1.2rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.barra-acoes {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.saudacao {
+  color: var(--tinta-suave);
+  font-size: .875rem;
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
+.contador {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: var(--raio-pill);
+  background: var(--marca);
+  color: #fff;
+  font-size: .68rem;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
+/* Ícone do tema troca sozinho conforme o modo */
+.tema-toggle .fa-sun { display: none; }
+:root[data-theme="dark"] .tema-toggle .fa-sun { display: inline-block; }
+:root[data-theme="dark"] .tema-toggle .fa-moon { display: none; }
+
+/* ---------- Redes sociais: botão que expande um painel ---------- */
+.redes { position: relative; }
+
+.redes-painel {
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  width: 220px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: var(--raio-md);
+  background: var(--fundo);
+  border: 1px solid var(--botao-borda);
+  box-shadow: var(--relevo);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  transform-origin: top right;
+  animation: painel-abre .28s var(--ease);
+}
+.redes-painel[hidden] { display: none; }
+:root[data-theme="dark"] .redes-painel { background: rgba(24, 25, 32, .72); }
+
+.redes-titulo {
+  margin: 0 2px 2px;
+  font-family: var(--fonte-titulo);
+  font-size: 1rem;
+  color: var(--tinta-suave);
+}
+
+.redes-painel .btn-vidro.rede {
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 0 14px;
+  color: var(--tinta-suave);
+  opacity: 0;
+  animation: rede-entra .35s var(--ease) forwards;
+  animation-delay: calc(var(--i) * 50ms + 60ms);
+}
+.redes-painel .btn-vidro.rede:hover { color: var(--tinta); }
+.redes-painel .btn-vidro.rede i { width: 18px; text-align: center; }
+
+@keyframes painel-abre {
+  from { opacity: 0; transform: translateY(-6px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes rede-entra {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ==========================================================================
+   Dock inferior (navegação + redes sociais)
+   ========================================================================== */
+.dock {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1030;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  margin: 0;
+  list-style: none;
+  border-radius: var(--raio-lg);
+  background: var(--superficie);
+  box-shadow: var(--relevo);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  border: 1px solid var(--botao-borda);
+}
+:root:not([data-theme="dark"]) .dock { background: var(--fundo); }
+
+.dock li { list-style: none; }
+
+.dock .btn-vidro.nav {
+  flex-direction: column;
+  gap: 4px;
+  width: 76px;
+  height: 52px;
+  padding: 0;
+  border-radius: var(--raio-md);
+  font-size: .7rem;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+.dock .btn-vidro.nav i { font-size: 1rem; }
+.dock .btn-vidro.nav[aria-current="page"] { color: var(--tinta); }
+
+.rodape {
+  max-width: 1120px;
+  margin: 56px auto 0;
+  padding: 24px 16px 0;
+  border-top: 1px solid var(--linha);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--tinta-fraca);
+  font-size: .85rem;
+}
+
+/* ==========================================================================
+   Conteúdo
+   ========================================================================== */
+.conteudo {
+  width: min(1120px, calc(100% - 32px));
+  margin: 40px auto 0;
+}
+
+.titulo-pagina {
+  font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem);
+  line-height: 1.1;
+  margin: 0 0 28px;
+}
+
+/* Bootstrap herdando o tema */
+body.tema .card,
+body.tema .modal-content,
+body.tema .list-group-item {
+  background: var(--superficie-alta);
+  color: var(--tinta);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-md);
+  box-shadow: var(--relevo-sutil);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+}
+:root[data-theme="dark"] body.tema .modal-content { background: rgba(26, 27, 36, .82); }
+body.tema .modal-header { background: transparent; color: var(--tinta); border-bottom: 1px solid var(--linha); }
+body.tema .modal-title { font-family: var(--fonte-titulo); font-weight: 500; }
+:root[data-theme="dark"] body.tema .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+body.tema .text-muted { color: var(--tinta-fraca) !important; }
+
+body.tema .form-control,
+body.tema .form-select {
+  background: var(--superficie);
+  color: var(--tinta);
+  border: 1px solid transparent;
+  border-radius: var(--raio-sm);
+  box-shadow: var(--afundado);
+  padding: .65rem .9rem;
+}
+:root[data-theme="dark"] body.tema .form-control,
+:root[data-theme="dark"] body.tema .form-select { border-color: var(--linha); }
+body.tema .form-control::placeholder { color: var(--tinta-fraca); }
+body.tema .form-control:focus,
+body.tema .form-select:focus {
+  background: var(--superficie);
+  color: var(--tinta);
+  border-color: var(--tinta-fraca);
+  box-shadow: var(--afundado);
+}
+body.tema label, body.tema .form-label { color: var(--tinta-suave); font-weight: 600; font-size: .85rem; }
+
+body.tema .btn-primary,
+body.tema .btn-success {
+  background: var(--cta-fundo);
+  color: var(--cta-texto);
+  border: none;
+  border-radius: var(--raio-sm);
+  font-weight: 600;
+}
+body.tema .btn-secondary {
+  background: var(--superficie);
+  color: var(--tinta);
+  border: 1px solid var(--botao-borda);
+  box-shadow: var(--relevo-sutil);
+  border-radius: var(--raio-sm);
+}
+
+/* ==========================================================================
+   Responsivo
+   ========================================================================== */
+@media (max-width: 759.98px) {
+  :root { --nav-altura: 58px; --botao: 40px; }
+  .saudacao, .barra .so-desktop { display: none; }
+  .marca-nome { font-size: 1.05rem; }
+  .marca-logo { width: 40px; height: 40px; }
+
+  .dock {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    transform: none;
+    justify-content: space-between;
+    border-radius: var(--raio-md);
+    padding: 6px;
+  }
+  .dock li.nav-item-dock { flex: 1; }
+  .dock .btn-vidro.nav { width: 100%; height: 50px; }
+  .conteudo { margin-top: 28px; }
+  .redes-painel { right: -54px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .redes-painel, .redes-painel .btn-vidro.rede { animation: none; opacity: 1; }
+  .btn-vidro::before { display: none; }
+  .btn-vidro, body.tema, body.tema::before { transition: none; }
+  .btn-vidro:hover { transform: none; }
+}
+
+/* No escuro, barra e dock levam um véu grafite para o texto continuar legível
+   quando passam sobre fotos claras */
+:root[data-theme="dark"] .barra,
+:root[data-theme="dark"] .dock {
+  background: rgba(20, 21, 28, .60);
+}
+
+/* Toda peça de vidro fumê pega luz na borda superior */
+:root[data-theme="dark"] .barra,
+:root[data-theme="dark"] .dock,
+:root[data-theme="dark"] .cartao,
+:root[data-theme="dark"] .prato,
+:root[data-theme="dark"] .redes-painel,
+:root[data-theme="dark"] body.tema .card,
+:root[data-theme="dark"] body.tema .modal-content {
+  border: 1px solid var(--fume-borda);
+  border-top-color: var(--fume-luz);
+}
+
+/* Logo enviado pelo cliente: no escuro ganha uma base perolada,
+   assim qualquer logo feito para fundo claro continua legível */
+:root[data-theme="dark"] .marca-logo:has(img) {
+  background: rgba(244, 242, 247, .92);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .2);
+}
+
+/* ==========================================================================
+   Mensagens ilustradas
+   ========================================================================== */
+
+/* Nicho em arco que abriga a ilustração (eco do logo) */
+.nicho {
+  flex: none;
+  width: 132px;
+  height: 152px;
+  margin-inline: auto;
+  padding-bottom: 12px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 999px 999px 24px 24px;
+  background: var(--superficie);
+  box-shadow: var(--afundado);
+  color: var(--marca);
+}
+.nicho-pequeno { width: 120px; height: 138px; padding-bottom: 8px; }
+.nicho-prato { align-items: center; padding: 18px 0 0; }
+:root:not([data-theme="dark"]) .nicho { background: var(--fundo); }
+:root[data-theme="dark"] .nicho {
+  background: rgba(255, 255, 255, .04);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10), inset 0 12px 24px rgba(0, 0, 0, .25);
+  color: #E9E6EF;
+}
+
+/* Vapor da panela: o único movimento das ilustrações */
+.ilustracao .vapor { animation: vapor 3.2s ease-in-out infinite; }
+@keyframes vapor {
+  0%, 100% { opacity: .35; transform: translateY(3px); }
+  50% { opacity: 1; transform: translateY(-2px); }
+}
+
+.mensagem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.mensagem h2 {
+  margin: 6px 0 0;
+  font-size: 1.75rem;
+  line-height: 1.15;
+}
+.mensagem p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: .95rem;
+  color: var(--tinta-suave);
+}
+.mensagem .btn-vidro.cta {
+  width: 100%;
+  max-width: 340px;
+  height: 50px;
+  margin-top: 8px;
+  font-size: .95rem;
+  border-radius: 14px;
+}
+
+.link-discreto {
+  padding: 8px 12px;
+  border: none;
+  background: none;
+  color: var(--tinta);
+  font: 600 .875rem/1 var(--fonte-texto);
+  text-decoration: none;
+  cursor: pointer;
+}
+.link-discreto:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Cartão base das páginas */
+.cartao {
+  border-radius: var(--raio-lg);
+  background: var(--superficie-alta);
+  border: 1px solid var(--linha);
+  box-shadow: var(--relevo);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  padding: 32px 26px 26px;
+}
+:root:not([data-theme="dark"]) .cartao { background: var(--fundo); border-color: transparent; }
+:root[data-theme="dark"] .cartao {
+  border-top-color: rgba(255, 255, 255, .22);
+  border-left-color: rgba(255, 255, 255, .16);
+}
+.cartao + .cartao { margin-top: 24px; }
+.cartao-estreito { max-width: 520px; }
+
+/* Modal de mensagem (Bootstrap com a cara da casa) */
+.modal-mensagem { max-width: 400px; }
+body.tema .modal-mensagem .modal-content {
+  position: relative;
+  padding: 30px 26px 20px;
+  border-radius: 28px;
+  border: 1px solid var(--botao-borda);
+  box-shadow: 0 28px 70px rgba(20, 21, 28, .35);
+}
+:root:not([data-theme="dark"]) body.tema .modal-mensagem .modal-content { background: #ECEDF1; }
+:root[data-theme="dark"] body.tema .modal-mensagem .modal-content {
+  background: rgba(30, 31, 39, .86);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border-top-color: rgba(255, 255, 255, .24);
+}
+.modal-mensagem .fechar {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+  border-radius: 50%;
+  --botao: 36px;
+}
+.modal-backdrop.show {
+  opacity: 1;
+  background: rgba(38, 40, 51, .32);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+:root[data-theme="dark"] .modal-backdrop.show { background: rgba(8, 8, 12, .55); }
+
+/* Andamento do pedido */
+.andamento {
+  list-style: none;
+  margin: 0;
+  padding: 16px;
+  border-radius: 18px;
+  box-shadow: var(--afundado);
+  text-align: left;
+  width: 100%;
+  max-width: 420px;
+  align-self: center;
+}
+:root[data-theme="dark"] .andamento {
+  background: rgba(0, 0, 0, .18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
+}
+.andamento li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 40px;
+  font-weight: 500;
+  color: var(--tinta-suave);
+}
+.andamento .passo {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid var(--tinta-fraca);
+  display: grid;
+  place-items: center;
+}
+.andamento li.feito { color: var(--tinta); font-weight: 600; }
+.andamento li.feito .passo { background: var(--marca); border-color: var(--marca); color: #fff; }
+.andamento li.atual { color: var(--tinta); font-weight: 700; }
+.andamento li.atual .passo { border-color: var(--marca); }
+.andamento li.atual .passo::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--marca);
+}
+:root[data-theme="dark"] .andamento li.feito .passo { background: #E9E6EF; border-color: #E9E6EF; color: #15161C; }
+:root[data-theme="dark"] .andamento li.atual .passo { border-color: #E9E6EF; }
+:root[data-theme="dark"] .andamento li.atual .passo::after { background: #E9E6EF; }
+:root[data-theme="dark"] .andamento .passo { border-color: rgba(255, 255, 255, .28); }
+
+/* Lista de itens do pedido */
+.itens { list-style: none; margin: 0; padding: 0; }
+.itens li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--linha);
+}
+.itens img { width: 52px; height: 52px; border-radius: 12px; object-fit: cover; flex: none; }
+.itens .qtd { color: var(--tinta-suave); font-variant-numeric: tabular-nums; }
+.itens .valor { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.totais { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 16px 0 0; font-variant-numeric: tabular-nums; }
+.totais dt { font-weight: 500; color: var(--tinta-suave); }
+.totais dd { margin: 0; text-align: right; }
+.totais .total { font-weight: 700; color: var(--tinta); font-size: 1.1rem; }
+
+/* Avisos (mensagens flash) */
+.avisos {
+  position: fixed;
+  top: calc(var(--nav-altura) + 24px);
+  right: max(12px, calc((100vw - 1120px) / 2));
+  z-index: 1040;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(360px, calc(100vw - 24px));
+}
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 14px 14px 16px;
+  border-radius: var(--raio-md);
+  background: var(--fundo);
+  border: 1px solid var(--botao-borda);
+  box-shadow: var(--relevo);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+  font-size: .9rem;
+  animation: aviso-entra .3s var(--ease);
+}
+:root[data-theme="dark"] .aviso { background: rgba(30, 31, 39, .86); border-top-color: rgba(255, 255, 255, .24); }
+.aviso > i { margin-top: 3px; color: var(--marca); }
+:root[data-theme="dark"] .aviso > i { color: var(--tinta); }
+.aviso span { flex: 1; }
+.aviso button {
+  border: none;
+  background: none;
+  color: var(--tinta-suave);
+  padding: 0 4px;
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+}
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ilustracao .vapor, .aviso { animation: none; }
+}
+
+/* Contador também no dock (no celular a sacola sai da barra superior) */
+.dock .btn-vidro.nav .contador { top: 4px; right: calc(50% - 22px); }
+
+@media (max-width: 575.98px) {
+  .modal-dialog.modal-mensagem { margin: 1rem auto; width: calc(100% - 2rem); }
+}
+
+/* ==========================================================================
+   Componentes compartilhados (cliente e admin)
+   ========================================================================== */
+
+/* Chip de status: ponto + texto, nunca só cor */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--tinta-suave);
+  box-shadow: var(--afundado);
+  white-space: nowrap;
+}
+:root[data-theme="dark"] .chip { background: rgba(0, 0, 0, .22); }
+.chip::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--tinta-fraca); }
+.chip.andando, .chip.st-preparando, .chip.st-pendente, .chip.st-finalizado { color: var(--tinta); }
+.chip.andando::before, .chip.st-preparando::before { background: var(--marca); }
+.chip.st-pendente::before, .chip.st-finalizado::before { background: #C98A1B; }
+.chip.st-pronto, .chip.st-saiu_entrega { color: var(--tinta); }
+.chip.st-pronto::before, .chip.st-saiu_entrega::before { background: #2E8A7A; }
+.chip.cancelado, .chip.st-cancelado { text-decoration: line-through; text-decoration-color: var(--tinta-fraca); }
+:root[data-theme="dark"] .chip.andando::before,
+:root[data-theme="dark"] .chip.st-preparando::before { background: color-mix(in srgb, var(--marca) 45%, #fff); }
+:root[data-theme="dark"] .chip.st-pronto::before,
+:root[data-theme="dark"] .chip.st-saiu_entrega::before { background: #6CC7B6; }
+:root[data-theme="dark"] .chip.st-pendente::before,
+:root[data-theme="dark"] .chip.st-finalizado::before { background: #E8B45A; }
+
+/* ---------- Bootstrap no tema (para telas que ainda usam classes dele) ---------- */
+body.tema .btn {
+  border-radius: var(--raio-sm);
+  font-weight: 600;
+  border: 1px solid var(--botao-borda);
+  background: var(--botao-fundo);
+  color: var(--tinta);
+  box-shadow: var(--botao-sombra);
+  -webkit-backdrop-filter: var(--vidro-blur);
+  backdrop-filter: var(--vidro-blur);
+}
+body.tema .btn:hover { color: var(--tinta); background: var(--botao-fundo); border-color: var(--botao-borda); filter: brightness(1.03); }
+body.tema .btn:active { box-shadow: var(--botao-sombra-ativa); }
+body.tema .btn-primary,
+body.tema .btn-success { background: var(--cta-fundo); color: var(--cta-texto); border-color: transparent; }
+body.tema .btn-primary:hover,
+body.tema .btn-success:hover { background: var(--cta-fundo); color: var(--cta-texto); }
+body.tema .btn-danger,
+body.tema .btn-outline-danger { color: #B3261E; }
+:root[data-theme="dark"] body.tema .btn-danger,
+:root[data-theme="dark"] body.tema .btn-outline-danger { color: #F2B8B5; }
+body.tema .btn-close-white { filter: none; }
+:root[data-theme="dark"] body.tema .btn-close-white { filter: invert(1) grayscale(1) brightness(2); }
+
+body.tema .table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--tinta);
+  --bs-table-striped-bg: transparent;
+  --bs-table-striped-color: var(--tinta);
+  --bs-table-hover-bg: var(--superficie);
+  --bs-table-hover-color: var(--tinta);
+  --bs-table-border-color: var(--linha);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+body.tema .table > :not(caption) > * > * { padding: 14px 12px; border-bottom-color: var(--linha); vertical-align: middle; }
+body.tema .table thead th,
+body.tema .table-dark th {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--tinta-fraca);
+  background: transparent !important;
+  color: var(--tinta-fraca) !important;
+  font-size: .78rem;
+  font-weight: 600;
+}
+
+body.tema .alert {
+  border: none;
+  border-radius: 14px;
+  background: var(--superficie);
+  color: var(--tinta);
+  box-shadow: var(--afundado);
+}
+:root[data-theme="dark"] body.tema .alert { background: rgba(0, 0, 0, .22); }
+body.tema .card-header,
+body.tema .modal-header[class*="bg-"] {
+  background: transparent !important;
+  color: var(--tinta) !important;
+  border-bottom: 1px solid var(--linha);
+}
+body.tema .card-header h4,
+body.tema .card-header h5 { font-family: var(--fonte-titulo); font-weight: 500; }
+body.tema .bg-light { background: var(--superficie) !important; color: var(--tinta); }
+body.tema .form-text { color: var(--tinta-fraca); }
+body.tema .list-group-item { background: transparent; }
+
+/* Botão "Escolher arquivo": peça em relevo dentro do campo afundado */
+body.tema input[type="file"].form-control {
+  height: 48px;
+  padding: 6px 12px 6px 6px;
+  line-height: 36px;
+  color: var(--tinta-suave);
+  font-size: .9rem;
+}
+body.tema .form-control::file-selector-button {
+  height: 36px;
+  margin: 0 12px 0 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fundo);
+  color: var(--tinta);
+  font: 600 .85rem/36px var(--fonte-texto);
+  box-shadow: var(--relevo-sutil);
+  cursor: pointer;
+  transition: box-shadow .2s var(--ease);
+}
+body.tema .form-control:hover:not(:disabled):not([readonly])::file-selector-button {
+  background: var(--fundo);
+  color: var(--tinta);
+}
+body.tema .form-control:active::file-selector-button { box-shadow: var(--afundado); }
+:root[data-theme="dark"] body.tema .form-control::file-selector-button,
+:root[data-theme="dark"] body.tema .form-control:hover:not(:disabled):not([readonly])::file-selector-button {
+  background: rgba(255, 255, 255, .09);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .16);
+}

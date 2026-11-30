@@ -1,0 +1,386 @@
+{% extends "menu_base.html" %}
+
+{% block title %}Entrar | {{ marca.nome }}{% endblock %}
+
+{# O título fica dentro da coluna do formulário, centralizado com ele #}
+{% block cabecalho %}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .acesso {
+        max-width: 460px;
+        margin: 8px auto 0;
+    }
+
+    .acesso-topo {
+        text-align: center;
+        margin-bottom: 24px;
+    }
+    .acesso-topo h1 {
+        font-size: clamp(2rem, 1.5rem + 2vw, 2.6rem);
+        line-height: 1.1;
+        margin: 0 0 8px;
+    }
+    .acesso-topo p {
+        margin: 0 auto;
+        max-width: 34ch;
+        color: var(--tinta-suave);
+    }
+
+    .acesso .cartao { padding: 22px 26px 26px; }
+
+    /* ---------- Controle segmentado: trilho afundado + aba ativa em relevo ---------- */
+    .segmento {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        padding: 6px;
+        margin-bottom: 26px;
+        border-radius: 16px;
+        background: var(--fundo);
+        box-shadow: var(--afundado);
+    }
+    :root[data-theme="dark"] .segmento { background: rgba(0, 0, 0, .28); }
+
+    .segmento-indicador {
+        position: absolute;
+        top: 6px;
+        bottom: 6px;
+        left: 6px;
+        width: calc(50% - 6px);
+        border-radius: 12px;
+        background: var(--fundo);
+        box-shadow: var(--relevo-sutil);
+        transition: transform .35s var(--ease);
+        overflow: hidden;
+    }
+    .segmento-indicador::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: var(--nacar);
+    }
+    :root[data-theme="dark"] .segmento-indicador {
+        background: rgba(255, 255, 255, .10);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .22);
+    }
+    .segmento[data-ativo="cadastro"] .segmento-indicador { transform: translateX(100%); }
+
+    .segmento button {
+        position: relative;
+        z-index: 1;
+        height: 44px;
+        border: none;
+        background: none;
+        border-radius: 12px;
+        font: 600 .95rem/1 var(--fonte-texto);
+        color: var(--tinta-fraca);
+        cursor: pointer;
+        transition: color .25s var(--ease);
+    }
+    .segmento button[aria-selected="true"] { color: var(--tinta); }
+    .segmento button:focus-visible { outline-offset: -2px; }
+
+    /* ---------- Painéis ---------- */
+    .painel[hidden] { display: none; }
+    .painel { animation: painel-entra .35s var(--ease); }
+    @keyframes painel-entra {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: none; }
+    }
+
+    .campo { margin-bottom: 16px; }
+    .campo label { display: block; margin-bottom: 6px; }
+    .campo .form-control { height: 48px; }
+
+    .campo-senha { position: relative; }
+    .campo-senha .form-control { padding-right: 52px; }
+    .mostrar-senha {
+        position: absolute;
+        right: 6px;
+        bottom: 6px;
+        width: 36px;
+        height: 36px;
+        border: none;
+        border-radius: 10px;
+        background: none;
+        color: var(--tinta-fraca);
+        cursor: pointer;
+    }
+    .mostrar-senha:hover { color: var(--tinta); }
+
+    .linha-campos { display: grid; gap: 0 12px; }
+    .linha-campos.rua { grid-template-columns: 1fr 96px; }
+    .linha-campos.cidade { grid-template-columns: 1fr 96px; }
+
+    .grupo-titulo {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin: 26px 0 14px;
+        padding-top: 20px;
+        border-top: 1px solid var(--linha);
+    }
+    .grupo-titulo h2 { font-size: 1.15rem; margin: 0; }
+    .grupo-titulo span { font-size: .8rem; color: var(--tinta-fraca); }
+
+    .cep-status { min-height: 20px; margin-top: 6px; font-size: .8rem; color: var(--tinta-suave); }
+    .cep-status.erro { color: #B3261E; }
+    :root[data-theme="dark"] .cep-status.erro { color: #F2B8B5; }
+
+    .acesso .btn-vidro.cta {
+        width: 100%;
+        height: 52px;
+        margin-top: 8px;
+        border-radius: 14px;
+        font-size: 1rem;
+    }
+
+    .troca {
+        margin: 18px 0 0;
+        text-align: center;
+        font-size: .9rem;
+        color: var(--tinta-suave);
+    }
+    .troca button {
+        border: none;
+        background: none;
+        padding: 4px;
+        font-weight: 700;
+        color: var(--tinta);
+        cursor: pointer;
+    }
+    .troca button:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+    /* Avisos dentro do cartão (erro de senha, e-mail já cadastrado...) */
+    .aviso-inline {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 12px 14px;
+        margin-bottom: 18px;
+        border-radius: 12px;
+        font-size: .9rem;
+        background: var(--fundo);
+        box-shadow: var(--afundado);
+    }
+    :root[data-theme="dark"] .aviso-inline { background: rgba(0, 0, 0, .25); }
+    .aviso-inline i { margin-top: 3px; color: var(--marca); }
+    :root[data-theme="dark"] .aviso-inline i { color: var(--tinta); }
+
+    @media (max-width: 420px) {
+        .acesso .cartao { padding: 18px 18px 22px; }
+        .linha-campos.rua, .linha-campos.cidade { grid-template-columns: 1fr 84px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .segmento-indicador, .painel { transition: none; animation: none; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set v = valores or {} %}
+{% set modo_inicial = modo or 'login' %}
+
+<div class="acesso">
+    <div class="acesso-topo">
+        <h1 id="acesso-titulo">{{ 'Puxe uma cadeira' if modo_inicial == 'cadastro' else 'Bem-vindo de volta' }}</h1>
+        <p id="acesso-subtitulo">{{ 'Crie sua conta para pedir e acompanhar o preparo.' if modo_inicial == 'cadastro' else 'Entre para pedir e acompanhar seus pedidos.' }}</p>
+    </div>
+
+    <div class="cartao">
+        <div class="segmento" role="tablist" aria-label="Entrar ou criar conta" data-ativo="{{ modo_inicial }}">
+            <span class="segmento-indicador" aria-hidden="true"></span>
+            <button type="button" role="tab" id="aba-login" aria-controls="painel-login"
+                    aria-selected="{{ 'true' if modo_inicial == 'login' else 'false' }}" data-aba="login">Entrar</button>
+            <button type="button" role="tab" id="aba-cadastro" aria-controls="painel-cadastro"
+                    aria-selected="{{ 'true' if modo_inicial == 'cadastro' else 'false' }}" data-aba="cadastro">Criar conta</button>
+        </div>
+
+        {% set avisos = get_flashed_messages(with_categories=true) %}
+        {% for categoria, texto in avisos %}
+        <div class="aviso-inline" role="alert">
+            <i class="fas {{ 'fa-check' if categoria == 'success' else 'fa-circle-exclamation' }}" aria-hidden="true"></i>
+            <span>{{ texto }}</span>
+        </div>
+        {% endfor %}
+
+        <!-- Entrar -->
+        <form method="POST" class="painel" id="painel-login" role="tabpanel" aria-labelledby="aba-login"
+              {% if modo_inicial != 'login' %}hidden{% endif %}>
+            <div class="campo">
+                <label for="login-usuario">E-mail</label>
+                <input type="text" id="login-usuario" name="usuario" class="form-control" value="{{ v.usuario }}"
+                       autocomplete="username" inputmode="email" autocapitalize="none" required>
+            </div>
+            <div class="campo campo-senha">
+                <label for="login-senha">Senha</label>
+                <input type="password" id="login-senha" name="senha" class="form-control"
+                       autocomplete="current-password" required>
+                <button type="button" class="mostrar-senha" data-mostrar="login-senha" aria-label="Mostrar senha">
+                    <i class="far fa-eye" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <button type="submit" class="btn-vidro cta">Entrar</button>
+
+            <p class="troca">Primeira vez por aqui? <button type="button" data-aba="cadastro">Criar conta</button></p>
+        </form>
+
+        <!-- Criar conta -->
+        <form method="POST" class="painel" id="painel-cadastro" role="tabpanel" aria-labelledby="aba-cadastro"
+              {% if modo_inicial != 'cadastro' %}hidden{% endif %}>
+            <div class="campo">
+                <label for="cad-nome">Nome</label>
+                <input type="text" id="cad-nome" name="nome" class="form-control" value="{{ v.nome }}"
+                       autocomplete="name" required>
+            </div>
+            <div class="campo">
+                <label for="cad-email">E-mail</label>
+                <input type="email" id="cad-email" name="email" class="form-control" value="{{ v.email }}"
+                       autocomplete="email" required>
+            </div>
+            <div class="campo campo-senha">
+                <label for="cad-senha">Senha</label>
+                <input type="password" id="cad-senha" name="senha" class="form-control"
+                       autocomplete="new-password" minlength="6" required>
+                <button type="button" class="mostrar-senha" data-mostrar="cad-senha" aria-label="Mostrar senha">
+                    <i class="far fa-eye" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="grupo-titulo">
+                <h2>Endereço de entrega</h2>
+                <span>usado para calcular o frete</span>
+            </div>
+
+            <div class="campo">
+                <label for="cad-cep">CEP</label>
+                <input type="text" id="cad-cep" name="cep" class="form-control" value="{{ v.cep }}"
+                       inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" required>
+                <div class="cep-status" id="cep-status" aria-live="polite"></div>
+            </div>
+            <div class="linha-campos rua">
+                <div class="campo">
+                    <label for="cad-rua">Rua</label>
+                    <input type="text" id="cad-rua" name="rua" class="form-control" value="{{ v.rua }}"
+                           autocomplete="address-line1" required>
+                </div>
+                <div class="campo">
+                    <label for="cad-numero">Número</label>
+                    <input type="text" id="cad-numero" name="numero" class="form-control" value="{{ v.numero }}" required>
+                </div>
+            </div>
+            <div class="campo">
+                <label for="cad-complemento">Complemento <span style="font-weight: 500; color: var(--tinta-fraca)">(opcional)</span></label>
+                <input type="text" id="cad-complemento" name="complemento" class="form-control" value="{{ v.complemento }}"
+                       autocomplete="address-line2">
+            </div>
+            <div class="campo">
+                <label for="cad-bairro">Bairro</label>
+                <input type="text" id="cad-bairro" name="bairro" class="form-control" value="{{ v.bairro }}" required>
+            </div>
+            <div class="linha-campos cidade">
+                <div class="campo">
+                    <label for="cad-cidade">Cidade</label>
+                    <input type="text" id="cad-cidade" name="cidade" class="form-control" value="{{ v.cidade }}"
+                           autocomplete="address-level2" required>
+                </div>
+                <div class="campo">
+                    <label for="cad-estado">UF</label>
+                    <input type="text" id="cad-estado" name="estado" class="form-control" value="{{ v.estado }}"
+                           autocomplete="address-level1" maxlength="2" required>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-vidro cta">Criar conta</button>
+
+            <p class="troca">Já tem conta? <button type="button" data-aba="login">Entrar</button></p>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const segmento = document.querySelector('.segmento');
+    const titulo = document.getElementById('acesso-titulo');
+    const subtitulo = document.getElementById('acesso-subtitulo');
+    const textos = {
+        login: ['Bem-vindo de volta', 'Entre para pedir e acompanhar seus pedidos.'],
+        cadastro: ['Puxe uma cadeira', 'Crie sua conta para pedir e acompanhar o preparo.'],
+    };
+
+    function ativar(aba, focar) {
+        segmento.dataset.ativo = aba;
+        document.querySelectorAll('[role="tab"]').forEach(t => {
+            t.setAttribute('aria-selected', String(t.dataset.aba === aba));
+        });
+        document.getElementById('painel-login').hidden = aba !== 'login';
+        document.getElementById('painel-cadastro').hidden = aba !== 'cadastro';
+        [titulo.textContent, subtitulo.textContent] = textos[aba];
+        if (focar) document.querySelector(`#painel-${aba} input`)?.focus();
+    }
+
+    document.querySelectorAll('[data-aba]').forEach(el => {
+        el.addEventListener('click', () => ativar(el.dataset.aba, el.closest('.troca') !== null));
+    });
+
+    // Setas do teclado entre as abas
+    segmento.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        const proxima = segmento.dataset.ativo === 'login' ? 'cadastro' : 'login';
+        ativar(proxima, false);
+        document.getElementById('aba-' + proxima).focus();
+    });
+
+    // Vindo do convite "Puxe uma cadeira"
+    if (location.hash === '#cadastro') ativar('cadastro', false);
+
+    // Mostrar / esconder senha
+    document.querySelectorAll('[data-mostrar]').forEach(botao => {
+        botao.addEventListener('click', () => {
+            const campo = document.getElementById(botao.dataset.mostrar);
+            const mostrar = campo.type === 'password';
+            campo.type = mostrar ? 'text' : 'password';
+            botao.setAttribute('aria-label', mostrar ? 'Esconder senha' : 'Mostrar senha');
+            botao.querySelector('i').className = mostrar ? 'far fa-eye-slash' : 'far fa-eye';
+        });
+    });
+
+    // CEP: formata enquanto digita e preenche o endereço (os campos continuam editáveis)
+    const cep = document.getElementById('cad-cep');
+    const status = document.getElementById('cep-status');
+    let ultimo = '';
+
+    cep.addEventListener('input', () => {
+        let n = cep.value.replace(/\D/g, '').slice(0, 8);
+        cep.value = n.length > 5 ? n.slice(0, 5) + '-' + n.slice(5) : n;
+        if (n.length === 8 && n !== ultimo) buscar(n);
+    });
+
+    async function buscar(n) {
+        ultimo = n;
+        status.className = 'cep-status';
+        status.textContent = 'Buscando endereço…';
+        try {
+            const r = await fetch(`/buscar_cep/${n}`);
+            const d = await r.json();
+            if (!r.ok || d.erro) throw new Error(d.erro || 'CEP não encontrado');
+            const preencher = (id, valor) => { if (valor) document.getElementById(id).value = valor; };
+            preencher('cad-rua', d.logradouro);
+            preencher('cad-bairro', d.bairro);
+            preencher('cad-cidade', d.cidade);
+            preencher('cad-estado', d.estado);
+            status.textContent = 'Endereço encontrado. Confira e informe o número.';
+            document.getElementById('cad-numero').focus();
+        } catch (err) {
+            status.className = 'cep-status erro';
+            status.textContent = 'Não achamos esse CEP. Preencha o endereço manualmente.';
+        }
+    }
+})();
+</script>
+{% endblock %}

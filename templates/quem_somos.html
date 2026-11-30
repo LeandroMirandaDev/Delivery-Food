@@ -1,0 +1,110 @@
+{% extends "menu_base.html" %}
+
+{% block title %}Sobre | {{ marca.nome }}{% endblock %}
+{% block page_title %}Sobre a casa{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sobre {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        gap: 24px;
+        align-items: stretch;
+    }
+    .sobre .cartao { padding: 30px; }
+    .sobre .cartao + .cartao { margin-top: 0; }
+
+    .historia h2 { font-size: clamp(1.6rem, 1.2rem + 1.2vw, 2.1rem); margin: 0 0 14px; }
+    .historia p { font-size: 1.05rem; line-height: 1.75; color: var(--tinta-suave); max-width: 60ch; margin: 0; }
+
+    .contatos { list-style: none; margin: 26px 0 0; padding: 22px 0 0; border-top: 1px solid var(--linha); display: grid; gap: 14px; }
+    .contatos li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; align-items: start; }
+    .contatos i { margin-top: 5px; color: var(--marca); text-align: center; }
+    :root[data-theme="dark"] .contatos i { color: var(--tinta); }
+    .contatos .rotulo { display: block; font-size: .78rem; font-weight: 600; color: var(--tinta-fraca); }
+    .contatos a { text-decoration: none; }
+    .contatos a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+    .redes-sobre { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+
+    .mapa-cartao { display: flex; flex-direction: column; gap: 14px; }
+    .mapa-cartao h2 { font-size: 1.3rem; margin: 0; }
+    .mapa {
+        flex: 1;
+        min-height: 320px;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: var(--afundado);
+        background: var(--superficie);
+    }
+    .mapa iframe { width: 100%; height: 100%; min-height: 320px; border: 0; display: block; }
+    /* Mapa escurecido no modo escuro, para não acender a tela */
+    :root[data-theme="dark"] .mapa iframe { filter: invert(.9) hue-rotate(180deg) saturate(.6) brightness(.95); }
+    .mapa-vazio { display: grid; place-items: center; height: 100%; min-height: 320px; padding: 24px; text-align: center; color: var(--tinta-suave); }
+
+    @media (max-width: 899.98px) {
+        .sobre { grid-template-columns: minmax(0, 1fr); }
+        .sobre .cartao { padding: 24px 20px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% set tem_coords = info.latitude and info.longitude %}
+<div class="sobre">
+    <section class="cartao historia" aria-labelledby="titulo-historia">
+        <h2 id="titulo-historia">{{ info.nome }}</h2>
+        <p>{{ info.descricao }}</p>
+
+        <ul class="contatos">
+            {% if info.endereco and info.endereco != 'Endereço não cadastrado' %}
+            <li>
+                <i class="fas fa-location-dot" aria-hidden="true"></i>
+                <div><span class="rotulo">Endereço</span>{{ info.endereco }}</div>
+            </li>
+            {% endif %}
+            {% if info.telefone %}
+            <li>
+                <i class="fas fa-phone" aria-hidden="true"></i>
+                <div><span class="rotulo">Telefone</span><a href="tel:{{ info.telefone|replace(' ', '')|replace('(', '')|replace(')', '')|replace('-', '') }}">{{ info.telefone }}</a></div>
+            </li>
+            {% endif %}
+            {% if info.email %}
+            <li>
+                <i class="far fa-envelope" aria-hidden="true"></i>
+                <div><span class="rotulo">E-mail</span><a href="mailto:{{ info.email }}">{{ info.email }}</a></div>
+            </li>
+            {% endif %}
+        </ul>
+
+        {% if marca.redes %}
+        <div class="redes-sobre">
+            {% for rede in marca.redes %}
+            <a href="{{ rede.url }}" class="btn-vidro" target="_blank" rel="noopener">
+                <i class="fab {{ rede.icone }}" aria-hidden="true"></i> {{ rede.nome }}
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="cartao mapa-cartao" aria-labelledby="titulo-mapa">
+        <h2 id="titulo-mapa">Onde estamos</h2>
+        <div class="mapa">
+            {% if tem_coords %}
+            {% set lat = info.latitude|float %}{% set lon = info.longitude|float %}
+            <iframe title="Mapa com a localização de {{ info.nome }}" loading="lazy"
+                    src="https://www.openstreetmap.org/export/embed.html?bbox={{ lon - 0.008 }}%2C{{ lat - 0.005 }}%2C{{ lon + 0.008 }}%2C{{ lat + 0.005 }}&amp;layer=mapnik&amp;marker={{ lat }}%2C{{ lon }}"></iframe>
+            {% else %}
+            <div class="mapa-vazio">O mapa aparece aqui quando o endereço do restaurante for cadastrado.</div>
+            {% endif %}
+        </div>
+        {% if info.endereco and info.endereco != 'Endereço não cadastrado' %}
+        <a class="btn-vidro" target="_blank" rel="noopener"
+           href="https://www.google.com/maps/search/?api=1&amp;query={{ info.endereco|urlencode }}">
+            <i class="fas fa-diamond-turn-right" aria-hidden="true"></i> Como chegar
+        </a>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

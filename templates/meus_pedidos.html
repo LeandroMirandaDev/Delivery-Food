@@ -1,0 +1,66 @@
+{% extends "menu_base.html" %}
+{% from "partials/ilustracoes.html" import nicho %}
+
+{% block title %}Meus pedidos | {{ marca.nome }}{% endblock %}
+{% block page_title %}Meus pedidos{% endblock %}
+
+{% block extra_css %}
+<style>
+    .pedidos { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; max-width: 760px; }
+    .pedido {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 6px 16px;
+        align-items: center;
+        padding: 20px 22px;
+    }
+    .pedido + .pedido { margin-top: 0; }
+    .pedido h2 { font-size: 1.2rem; margin: 0; }
+    .pedido .quando { font-size: .85rem; color: var(--tinta-suave); }
+    .pedido .total { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+    .pedido .acoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+
+</style>
+{% endblock %}
+
+{% block content %}
+{% if pedidos %}
+<ul class="pedidos">
+    {% for pedido in pedidos %}
+    {% set andando = pedido.status in ['pendente', 'finalizado', 'preparando', 'pronto', 'saiu_entrega'] %}
+    <li class="cartao pedido">
+        <div>
+            <h2>Pedido nº {{ pedido.id }}</h2>
+            <div class="quando">{{ pedido.data|data_br }}</div>
+        </div>
+        <div class="total">{{ pedido.total|formatar_moeda }}</div>
+        <div>
+            <span class="chip st-{{ pedido.status }}">{{ pedido.status|status_pedido }}</span>
+        </div>
+        <div class="acoes">
+            {% if pedido.status == 'saiu_entrega' %}
+            <form action="{{ url_for('confirmar_recebimento', pedido_id=pedido.id) }}" method="POST">
+                <button type="submit" class="btn-vidro cta">Confirmar que recebi</button>
+            </form>
+            {% endif %}
+            <a href="{{ url_for('acompanhar_pedido', pedido_id=pedido.id) }}" class="btn-vidro">
+                {{ 'Acompanhar' if andando else 'Ver detalhes' }}
+            </a>
+            {% if pedido.status == 'entregue' %}
+            <form action="{{ url_for('pedir_novamente', pedido_id=pedido.id) }}" method="POST">
+                <button type="submit" class="btn-vidro">Pedir de novo</button>
+            </form>
+            {% endif %}
+        </div>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<section class="cartao cartao-estreito mensagem" aria-labelledby="titulo-sem-pedidos">
+    {{ nicho('prato') }}
+    <h2 id="titulo-sem-pedidos">Nenhum pedido ainda</h2>
+    <p>Quando você fizer um pedido, ele aparece aqui para acompanhar o preparo e a entrega.</p>
+    <a href="{{ url_for('cardapio') }}" class="btn-vidro cta">Ver o cardápio</a>
+</section>
+{% endif %}
+{% endblock %}

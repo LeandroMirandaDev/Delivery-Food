@@ -1,0 +1,14 @@
+{% extends "menu_base.html" %}
+{% from "partials/ilustracoes.html" import nicho %}
+
+{% block title %}Sua sacola | {{ marca.nome }}{% endblock %}
+{% block page_title %}Sua sacola{% endblock %}
+
+{% block content %}
+<section class="cartao cartao-estreito mensagem" aria-labelledby="titulo-sacola-vazia">
+    {{ nicho('prato') }}
+    <h2 id="titulo-sacola-vazia">A mesa ainda está vazia</h2>
+    <p>Escolha um prato no cardápio e ele aparece aqui. O prato do dia costuma ser um bom começo.</p>
+    <a href="{{ url_for('cardapio') }}" class="btn-vidro cta">Ver o cardápio</a>
+</section>
+{% endblock %}

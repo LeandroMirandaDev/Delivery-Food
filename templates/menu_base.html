@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ marca.nome }}{% endblock %}</title>
+
+    <!-- Aplica o tema salvo antes de desenhar a página (evita piscar) -->
+    <script>
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem("tema"); } catch (e) {}
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+        document.documentElement.dataset.bsTheme = t;
+      })();
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tema.css') }}">
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+
+    <!-- Cor da marca definida no painel admin -->
+    <style>:root { --marca: {{ marca.cor }}; }</style>
+    {% block extra_css %}{% endblock %}
+    {% block head_extra %}{% endblock %}
+</head>
+<body class="tema">
+    {% set rota = request.url.path %}
+    {% from "partials/ilustracoes.html" import nicho %}
+
+    <!-- Barra superior -->
+    <header class="barra">
+        <a href="{{ url_for('cardapio') }}" class="marca" aria-label="{{ marca.nome }}, ir para o cardápio">
+            <span class="marca-logo">
+                {% if marca.logo %}
+                    <img src="{{ url_for('static', filename=marca.logo) }}" alt="">
+                {% else %}
+                    <span class="inicial" aria-hidden="true">{{ marca.inicial }}</span>
+                {% endif %}
+            </span>
+            <span class="marca-nome">{{ marca.nome }}</span>
+        </a>
+
+        <div class="barra-acoes">
+            {% if cliente_logado %}
+                <span class="saudacao">Olá, {{ cliente_nome.split(' ')[0] }}</span>
+                <a href="{{ url_for('carrinho') }}" class="btn-vidro icone so-desktop" aria-label="Sacola">
+                    <i class="fas fa-bag-shopping" aria-hidden="true"></i>
+                    {% if session.get('carrinho') %}
+                        <span class="contador">{{ session['carrinho']|length }}</span>
+                    {% endif %}
+                </a>
+                <button class="btn-vidro icone" data-bs-toggle="modal" data-bs-target="#profileModal" aria-label="Meu perfil">
+                    <i class="far fa-user" aria-hidden="true"></i>
+                </button>
+                <a href="{{ url_for('logout') }}" class="btn-vidro icone so-desktop" aria-label="Sair">
+                    <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                </a>
+            {% elif not rota.startswith('/auth') %}
+                <a href="{{ url_for('auth') }}" class="btn-vidro cta so-desktop">Entrar</a>
+            {% endif %}
+            {% if marca.redes %}
+            <div class="redes" data-redes>
+                <button class="btn-vidro icone" type="button" aria-expanded="false" aria-controls="painel-redes"
+                        aria-label="Redes sociais" data-redes-botao>
+                    <i class="fas fa-share-nodes" aria-hidden="true"></i>
+                </button>
+                <div class="redes-painel" id="painel-redes" hidden>
+                    <p class="redes-titulo">Acompanhe a casa</p>
+                    {% for rede in marca.redes %}
+                    <a href="{{ rede.url }}" class="btn-vidro rede" target="_blank" rel="noopener" style="--i: {{ loop.index0 }}">
+                        <i class="fab {{ rede.icone }}" aria-hidden="true"></i>
+                        <span>{{ rede.nome }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+            <button class="btn-vidro icone tema-toggle" data-tema-toggle type="button" aria-label="Alternar tema">
+                <i class="far fa-moon" aria-hidden="true"></i>
+                <i class="far fa-sun" aria-hidden="true"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Avisos (flash). A página de login mostra os seus próprios. -->
+    {% if not rota.startswith('/auth') %}
+    {% set avisos = get_flashed_messages(with_categories=true) %}
+    {% if avisos %}
+    <div class="avisos" role="status" aria-live="polite">
+        {% for categoria, texto in avisos %}
+        <div class="aviso" data-aviso>
+            {% if categoria in ['danger', 'error'] %}<i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+            {% elif categoria == 'success' %}<i class="fas fa-check" aria-hidden="true"></i>
+            {% else %}<i class="fas fa-circle-info" aria-hidden="true"></i>{% endif %}
+            <span>{{ texto }}</span>
+            <button type="button" aria-label="Fechar aviso" data-aviso-fechar>&times;</button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% endif %}
+
+    <!-- Conteúdo -->
+    <main class="conteudo">
+        {% block cabecalho %}<h1 class="titulo-pagina">{% block page_title %}Cardápio{% endblock %}</h1>{% endblock %}
+        {% block content %}{% endblock %}
+
+        <footer class="rodape">
+            <span>{{ marca.nome }}{% if info.endereco %} · {{ info.endereco }}{% endif %}</span>
+        </footer>
+    </main>
+
+    <!-- Modal de Perfil -->
+    {% if cliente_logado %}
+    <div class="modal fade" id="profileModal" tabindex="-1" aria-labelledby="profileModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="profileModalLabel">
+                        <i class="fas fa-user-circle me-2"></i>Meu Perfil
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form class="profile-form" action="{{ url_for('atualizar_perfil') }}" method="POST">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="nome">Nome Completo</label>
+                                    <input type="text" class="form-control" id="nome" name="nome" value="{{ cliente_nome }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="email">E-mail</label>
+                                    <input type="email" class="form-control" id="email" name="email" value="{{ usuario.email if usuario else session.get('usuario_email', '') }}" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h6 class="mt-4 mb-3 pb-2" style="font-family:var(--fonte-titulo);font-size:1.1rem;">Endereço principal</h6>
+                        
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label for="cep">CEP</label>
+                                    <input type="text" class="form-control" id="cep" name="cep" value="{{ usuario.cep if usuario else '' }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-7">
+                                <div class="form-group">
+                                    <label for="rua">Rua</label>
+                                    <input type="text" class="form-control" id="rua" name="rua" value="{{ usuario.rua if usuario else '' }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="form-group">
+                                    <label for="numero">Número</label>
+                                    <input type="text" class="form-control" id="numero" name="numero" value="{{ usuario.numero if usuario else '' }}" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="complemento">Complemento</label>
+                                    <input type="text" class="form-control" id="complemento" name="complemento" value="{{ usuario.complemento if usuario else '' }}">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label for="bairro">Bairro</label>
+                                    <input type="text" class="form-control" id="bairro" name="bairro" value="{{ usuario.bairro if usuario else '' }}" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label for="cidade">Cidade</label>
+                                    <input type="text" class="form-control" id="cidade" name="cidade" value="{{ usuario.cidade if usuario else '' }}" required>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="estado">Estado</label>
+                                    <select class="form-control" id="estado" name="estado" required>
+    <option value="">Selecione</option>
+    {% for uf in ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'] %}
+    <option value="{{ uf }}" {% if usuario and usuario.estado == uf %}selected{% endif %}>{{ uf }}</option>
+    {% endfor %}
+</select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 text-end">
+                            <button type="button" class="btn-vidro me-2" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn-vidro cta">Salvar alterações</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    {% endif %}
+
+
+    {% if not cliente_logado %}
+    <!-- Convite para cadastro: aparece quando um visitante tenta adicionar um prato -->
+    <div class="modal fade" id="modalCadastro" tabindex="-1" aria-labelledby="modalCadastroTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-mensagem">
+            <div class="modal-content">
+                <button type="button" class="btn-vidro icone fechar" data-bs-dismiss="modal" aria-label="Fechar">
+                    <i class="fas fa-xmark" aria-hidden="true"></i>
+                </button>
+                <div class="mensagem">
+                    {{ nicho('cadeira') }}
+                    <h2 id="modalCadastroTitulo">Puxe uma cadeira</h2>
+                    <p>Crie sua conta para fazer pedidos, acompanhar o preparo na cozinha e guardar seu endereço para a próxima vez.</p>
+                    <a href="{{ url_for('auth') }}#cadastro" class="btn-vidro cta">Criar minha conta</a>
+                    <a href="{{ url_for('auth') }}" class="link-discreto">Já tenho conta</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Dock inferior -->
+    <nav aria-label="Navegação principal">
+        <ul class="dock">
+            <li class="nav-item-dock">
+                <a href="{{ url_for('cardapio') }}" class="btn-vidro nav" {% if rota == '/' or rota.startswith('/buscar') %}aria-current="page"{% endif %}>
+                    <i class="fas fa-utensils" aria-hidden="true"></i><span>Cardápio</span>
+                </a>
+            </li>
+            <li class="nav-item-dock">
+                <a href="{{ url_for('meus_pedidos') }}" class="btn-vidro nav" {% if rota.startswith('/meus_pedidos') or rota.startswith('/acompanhar') %}aria-current="page"{% endif %}>
+                    <i class="fas fa-receipt" aria-hidden="true"></i><span>Pedidos</span>
+                </a>
+            </li>
+            {% if cliente_logado %}
+            <li class="nav-item-dock">
+                <a href="{{ url_for('carrinho') }}" class="btn-vidro nav" {% if rota.startswith('/carrinho') %}aria-current="page"{% endif %}>
+                    <i class="fas fa-bag-shopping" aria-hidden="true"></i><span>Sacola</span>
+                    {% if session.get('carrinho') %}<span class="contador" aria-label="{{ session['carrinho']|length }} itens">{{ session['carrinho']|length }}</span>{% endif %}
+                </a>
+            </li>
+            {% else %}
+            <li class="nav-item-dock">
+                <a href="{{ url_for('auth') }}" class="btn-vidro nav" {% if rota.startswith('/auth') %}aria-current="page"{% endif %}>
+                    <i class="far fa-user" aria-hidden="true"></i><span>Entrar</span>
+                </a>
+            </li>
+            {% endif %}
+            <li class="nav-item-dock">
+                <a href="{{ url_for('quem_somos') }}" class="btn-vidro nav" {% if rota.startswith('/quem_somos') %}aria-current="page"{% endif %}>
+                    <i class="far fa-compass" aria-hidden="true"></i><span>Sobre</span>
+                </a>
+            </li>
+
+        </ul>
+    </nav>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/tema.js') }}"></script>
+
+    <!-- Busca de CEP do modal de perfil (fora do bloco extra_js para as páginas filhas não apagarem) -->
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Buscar CEP automaticamente - VERSÃO CORRIGIDA
+    const cepInput = document.querySelector('#profileModal #cep');
+    
+    if (cepInput) {
+        console.log('CEP input encontrado, configurando eventos...');
+        
+        let timeoutId;
+        
+        cepInput.addEventListener('input', function () {
+            // Format CEP enquanto digita: 12345-678
+            let value = this.value.replace(/\D/g, '');
+            if (value.length > 5) {
+                value = value.substring(0, 5) + '-' + value.substring(5, 8);
+            }
+            this.value = value;
+            
+            // Clear previous timeout
+            clearTimeout(timeoutId);
+            
+            // Set new timeout for API call
+            timeoutId = setTimeout(() => {
+                const cep = this.value.replace(/\D/g, '');
+                if (cep.length === 8) {
+                    console.log('Buscando CEP via input:', cep);
+                    buscarEnderecoPorCEP(cep);
+                }
+            }, 800);
+        });
+        
+        // Also trigger on blur
+        cepInput.addEventListener('blur', function () {
+            const cep = this.value.replace(/\D/g, '');
+            if (cep.length === 8) {
+                console.log('Buscando CEP via blur:', cep);
+                buscarEnderecoPorCEP(cep);
+            }
+        });
+
+        // Auto-preenchimento quando modal é aberto (se CEP já estiver preenchido)
+        const profileModal = document.getElementById('profileModal');
+        if (profileModal) {
+            profileModal.addEventListener('shown.bs.modal', function () {
+                const currentCep = cepInput.value.replace(/\D/g, '');
+                if (currentCep.length === 8) {
+                    console.log('Modal aberto, buscando CEP existente:', currentCep);
+                    setTimeout(() => {
+                        buscarEnderecoPorCEP(currentCep);
+                    }, 500);
+                }
+            });
+        }
+    } else {
+        console.log('CEP input NÃO encontrado na página');
+    }
+
+    // Função principal de busca de CEP
+    async function buscarEnderecoPorCEP(cep) {
+        try {
+            console.log('Iniciando busca do CEP:', cep);
+            mostrarLoadingCEP(true);
+            
+            const response = await fetch(`/buscar_cep/${cep}`);
+            
+            if (!response.ok) {
+                throw new Error(`Erro HTTP: ${response.status}`);
+            }
+            
+            const data = await response.json();
+            console.log('Resposta da API CEP:', data);
+            
+            if (data.erro) {
+                throw new Error(data.mensagem || 'CEP não encontrado');
+            }
+            
+            // Preencher campos automaticamente
+            preencherCamposEndereco(data);
+            
+            // Mostrar notificação de sucesso
+            mostrarNotificacao('Endereço preenchido automaticamente!', 'success');
+            
+        } catch (error) {
+            console.error('Erro ao buscar CEP:', error);
+            tratarErroCEP(error);
+        } finally {
+            mostrarLoadingCEP(false);
+        }
+    }
+
+    // Função de preenchimento dos campos
+    function preencherCamposEndereco(data) {
+        console.log('Preenchendo campos com dados:', data);
+        
+        const campos = {
+            'rua': data.logradouro || data.street || '',
+            'bairro': data.bairro || data.neighborhood || '',
+            'cidade': data.cidade || data.localidade || data.city || '',
+            'estado': data.estado || data.uf || data.state || ''
+        };
+
+        for (const [campo, valor] of Object.entries(campos)) {
+            const input = document.getElementById(campo);
+            console.log(`Campo ${campo}:`, input, 'Valor:', valor);
+            
+            if (input && valor && valor.trim() !== '') {
+                input.value = valor;
+                console.log(`Campo ${campo} preenchido com:`, valor);
+            }
+        }
+
+        // Focar no campo número após preenchimento
+        const numeroInput = document.getElementById('numero');
+        if (numeroInput) {
+            setTimeout(() => {
+                numeroInput.focus();
+                console.log('Focado no campo número');
+            }, 300);
+        }
+    }
+
+    function mostrarLoadingCEP(mostrar) {
+        const campos = ['rua', 'bairro', 'cidade', 'estado'];
+        
+        campos.forEach(campo => {
+            const input = document.getElementById(campo);
+            if (input) {
+                if (mostrar) {
+                    input.classList.add('loading-cep');
+                    input.disabled = true;
+                    input.placeholder = 'Buscando...';
+                } else {
+                    input.classList.remove('loading-cep');
+                    input.disabled = false;
+                    input.placeholder = '';
+                }
+            }
+        });
+
+        const cepInput = document.getElementById('cep');
+        if (cepInput) {
+            if (mostrar) {
+                cepInput.classList.add('loading-cep');
+                cepInput.disabled = true;
+            } else {
+                cepInput.classList.remove('loading-cep');
+                cepInput.disabled = false;
+            }
+        }
+    }
+
+    function tratarErroCEP(error) {
+        console.error('Erro no CEP:', error);
+        const cepInput = document.getElementById('cep');
+        const cepValue = cepInput ? cepInput.value : '';
+        
+        mostrarNotificacao(`CEP ${cepValue} não encontrado. Preencha manualmente.`, 'error');
+        
+        // Focar no campo rua para preenchimento manual
+        const ruaInput = document.getElementById('rua');
+        if (ruaInput) {
+            ruaInput.focus();
+        }
+    }
+
+    function mostrarNotificacao(mensagem, tipo = 'info') {
+        // Criar notificação simples
+        const div = document.createElement('div');
+        div.className = `alert alert-${tipo === 'success' ? 'success' : 'warning'} alert-dismissible fade show`;
+        div.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+        div.innerHTML = `
+            <strong>${tipo === 'success' ? '✅' : '⚠️'}</strong> ${mensagem}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        document.body.appendChild(div);
+        
+        // Remover após 5 segundos
+        setTimeout(() => {
+            if (div.parentNode) {
+                div.parentNode.removeChild(div);
+            }
+        }, 5000);
+    }
+
+    // Adicionar CSS para estado de loading
+    if (!document.querySelector('#cep-styles')) {
+        const style = document.createElement('style');
+        style.id = 'cep-styles';
+        style.textContent = `
+            .loading-cep {
+                background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23666"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z" opacity=".5"/><path d="M20 12a8 8 0 0 1-8 8V4a8 8 0 0 1 8 8z"/></svg>');
+                background-repeat: no-repeat;
+                background-position: right 12px center;
+                background-size: 18px;
+                padding-right: 40px;
+                border-color: var(--tinta-fraca) !important;
+            }
+            .loading-cep:disabled {
+                opacity: 0.7;
+                cursor: wait;
+            }
+        `;
+        document.head.appendChild(style);
+    }
+});
+
+// Função auxiliar para formatar CEP
+function formatarCEP(cep) {
+    cep = cep.replace(/\D/g, '');
+    if (cep.length > 5) {
+        cep = cep.substring(0, 5) + '-' + cep.substring(5, 8);
+    }
+    return cep;
+}
+</script>
+
+{% block extra_js %}{% endblock %}
+</body>
+</html>
